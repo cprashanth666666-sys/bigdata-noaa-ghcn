@@ -75,7 +75,7 @@ Second-method check (in notebook 22): for every district, burn rate = payout fre
 
 What this means:
 
-1. A weather trigger of this design costs 8-9% of the sum insured. That is 4-7 times the farmer's 2% Kharif cap, so as under PMFBY, most of the premium would be government subsidy.
+1. A weather trigger of this design costs 8-9% of the sum insured. That is about 4 times the farmer's 2% Kharif cap (8.2-8.9% against 2%; cotton's cap is 5%, so about 1.8 times there), so as under PMFBY, most of the premium would be government subsidy.
 2. All-India, the trigger costs less than the yield indemnity on the same districts only for soybean (8.4% vs 10.1%). In the six rain-fed states it is also cheaper for cotton (9.1% vs 10.3%) and maize (8.4% vs 9.2%); soybean there is 8.5% vs 12.1%. For rice and groundnut the trigger costs more than the indemnity it partly replaces.
 3. Basis risk in money: the trigger paid 25-42% of the shortfall a PMFBY-style policy would have paid. It is a fast top-up, not a replacement for yield insurance.
 
