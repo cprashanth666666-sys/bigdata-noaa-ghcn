@@ -42,8 +42,9 @@ for el in list(body.iterchildren()):
         body.remove(el)
 
 # Figure order is fixed here so prose can refer to any figure by number.
-FIG_ORDER = ["workflow", "architecture", "ev_s3", "ev_catalog", "medallion", "ev_valid", "ins_basis", "held_out", "distance",
-             "dbx12", "dbx34", "ins_year", "ins_max", "farm_term", "farm_county", "farm_map", "later", "ev_spark", "ev_job1", "ev_job2"]
+FIG_ORDER = ["workflow", "architecture", "ev_s3", "ev_catalog", "medallion", "ev_valid", "ins_glance", "ins_term", "ins_map", "held_out", "distance",
+             "dbx12", "dbx34", "ins_year", "ins_max", "ins_calc", "farm_term", "farm_story", "farm_example", "farm_county", "farm_map", "farm_compare",
+             "later", "ev_spark", "ev_job1", "ev_job2"]
 FN = {k: i + 1 for i, k in enumerate(FIG_ORDER)}
 _fig_seen, _tab = [], [0]
 
@@ -394,16 +395,28 @@ para("This chapter answers the product head's three questions in turn: which tri
      "an offline page built from the gold tables, and through the published Databricks dashboard. Miss rates are given in two ways: **in-sample**, scored on the years that set the trigger, and **held out**, where each year is scored by a trigger chosen without it. "
      "The held-out rate is the honest one.")
 head("6.1 The insurer's view at a glance", 2)
-figure("ins_basis", "dash_ins_basis.png", 6.0, "PARIS insurer view for US corn: price and payout rule (left) and held-out miss rate by state (right).",
-       "PARIS insurer view: price corn at 8.5 percent of sum insured, and held-out miss rates by state with dot grids for Indiana")
-reading("The headline reads: price corn at 8.5% of sum insured, paid once per season; hold 2.9 years of average premium for a 2012-type year; and expect the trigger to miss 24% to 100% of losses out of sample. "
-        "Under it sit a median premium of 8.5% (USD 62.04 an acre, across 230 priced counties), a long-run loss ratio of 0.785, and the contract terms: a payout of 25% of the sum insured, about one season in four. "
-        "On the right, one ring per state gives the held-out miss rate: Illinois 17.9%, Nebraska 26.1%, Iowa 30.3%, Indiana 45.3%, Minnesota 72.4%. Two dot grids compare Indiana in-sample (11 of 100 losses missed) with held out (45 of 100).",
-        "Price, reserve and basis risk have to be read together. A cheap, frequent payout is only a good product if the trigger hits the right years, and the gap between the two dot grids shows how far a same-year score can mislead.",
-        "The product head gets one screen on which to decide the offer: the premium to charge, the size of the worst year to hold capital for, and the share of losses the customer will still carry unpaid.")
+para("The revised PARIS page opens each view with a plain-language block called Start here, which says what is sold, in four steps: pay the price once before the season, the weather is recorded, it is compared with a set level called the trigger, and the cover pays 25% of the sum insured if the level is crossed and nothing if it is not. "
+     "Under it sit fifteen picture cards with one number each (" + Fg("ins_glance") + "), and then the headline decision (" + Fg("ins_term") + ").")
+figure("ins_glance", "p2_ins_glance.png", 6.4, "PARIS insurer view for US corn: the At a glance cards.",
+       "Fifteen cards: price 8.5 percent, 62.04 dollars an acre, loss ratio 0.785, 2012 payout 2.92 times, held-out misses 17.9 to 72.4 percent, later years 24 to 100 percent, 1 in 4 seasons, 25 percent payout, 8 of 26 seasons, 230 counties priced, 87 without a station")
+reading("One number per card. Price: 8.5% of the sum insured, which is a median of $62.04 an acre (range $35.54 to $96.18 across 230 priced counties). Paid out per premium dollar: 0.785 over 2000 to 2025. The 2012 payout was 2.92 times an average year's premium. "
+        "Held out, the best trigger in each state missed 17.9% (Illinois) to 72.4% (Minnesota) of loss years, and 24% to 100% in 2016 to 2025. The cover pays about one season in four, 25% of the sum insured when it fires; payouts beat premium in 8 of 26 seasons; and 87 counties have no usable weather station.",
+        "Price and risk appear side by side before any chart. The same page that says 8.5% also says that a real loss can go unpaid in between a fifth and almost three quarters of cases, depending on state, and that later years can be worse.",
+        "The product head can see the whole offer on one screen. The same screen tells a farmer what is being bought and tells a sceptical reader that the product has limits, which makes the price easier to defend.")
+figure("ins_term", "p2_ins_term.png", 6.3, "PARIS insurer view: the headline decision, the price build-up and the contract terms.",
+       "Headline to charge 8.5 percent of sum insured and keep 2.9 years of premium; numbers 8.5 percent, 62.04 dollars, 0.785, 2.92 times; 80 percent expected payout and 20 percent loading; contract terms")
+reading("The headline reads: charge 8.5% of the sum insured for corn cover, once per season, and keep 2.9 years of average premium ready for a 2012-type year; on the held-out test the trigger missed 17.9% to 72.4% of loss years, depending on state. "
+        "The bar below splits the price into 80% expected payout and 20% loading. The contract strip gives the terms: one crop season renewed each year, a payout of 25% of the sum insured when the index crosses its threshold, a sum insured of 85% of trend yield times price, and a payout about one season in four.",
+        "Because the price adds 25% on top of expected payouts, 80% of each premium dollar is meant to be paid back. The actual figure over 2000 to 2025 was 0.785, close to that design value, so the price tracks the history it was built from.",
+        "The 20% loading is the only margin the insurer holds, and it must cover expenses and the cost of capital for a bad year. A real price needs a view on both before this study price is used.")
 head("6.2 Which trigger to sell", 2)
-para("Notebook 11 picks, for each state, the trigger with the fewest misses among those with at most 25% false alarms. Scored on the same years that set its thresholds, the choices look good. "
-     "" + Fg("held_out") + " compares that in-sample score with the held-out score and with a random trigger.")
+para("Notebook 11 picks, for each state, the trigger with the fewest misses among those with at most 25% false alarms. " + Fg("ins_map") + " shows the held-out result on a map of the five states.")
+figure("ins_map", "p2_ins_map.png", 6.2, "PARIS insurer view: USA map of the corn miss rate by state, held-out test.",
+       "Map of Illinois, Indiana, Iowa, Minnesota and Nebraska coloured by held-out miss rate, with ranked bars and a note on Indiana")
+reading("Colour and the printed percentage give the share of loss years that each state's best weather trigger did not pay, on the held-out test: Illinois 18%, Nebraska 26%, Iowa 30%, Indiana 45% and Minnesota 72%. Green is under 30%, amber is 30% to under 50% and magenta is 50% or more. A note under the map warns that on 2016 to 2025 Indiana missed 3 of 3 loss years, and a button opens the other tests.",
+        "Where the cover is sold changes how reliable it is: the same product misses fewer than one loss in five in Illinois and more than two in three in Minnesota. Colour is never the only cue, because every state also carries its number and a ranked bar.",
+        "One reliability figure for the whole Corn Belt would be wrong in both directions. The map tells the product head which states can carry a launch and which cannot, and the later-years note guards against reading the held-out figure as the worst case.")
+para("Scored on the same years that set its thresholds, the choices look better still. " + Fg("held_out") + " compares that in-sample score with the held-out score and with a random trigger.")
 figure("held_out", "c_corn.png", 6.6, "Corn: miss rate (share of loss county-years with no payout), 2000–2025. Soybeans are in Appendix E {kelleher}.",
        "Dot plot: in-sample, held-out and random miss rates for five states")
 reading("For each state, an open circle gives the in-sample miss rate, a filled circle the held-out rate, and a grey bar the rate of a random trigger that pays as often. "
@@ -434,43 +447,70 @@ reading("The premium map and histogram show that most counties price at 8% to 9%
         "a worst-year payout of USD 29.78 thousand in 2012, and a worst-year loss ratio of 2.7. The line chart plots payout against premium for each year.",
         "Payouts are small in most years and spike in a few: 2002 and 2012 stand out, and from 2014 onwards payouts sit below the premium collected for most years. The long-run loss ratio of 0.79 follows from pricing at burn cost plus 25%, so it is by construction and not a sign of profit.",
         "Premium alone does not make the product safe. The reserve has to be sized for a bad year, not an average one, and the premium level is a floor that a real price must cover with expenses and capital cost on top.")
-figure("ins_year", "dash_ins_year.png", 6.4, "PARIS insurer view: corn payout against premium by season, portfolio of one insured acre per county.",
+figure("ins_year", "p2_ins_year.png", 6.4, "PARIS insurer view: corn payout against premium by season, portfolio of one insured acre per county.",
        "Bar chart of payout by season 2000 to 2025 with premium ticks; 2012 loss ratio 2.70")
 reading("Each bar is a season's payout and each tick is that season's premium; magenta bars are seasons in which payout beat premium. Payout beat premium in 8 of 26 seasons, and the worst loss ratios were 2012 (2.70), 2002 (1.86) and 2011 (1.77).",
         "Bad seasons come in bursts: 2011 and 2012 were back to back, 2002 and 2005 to 2007 also ran above premium, and in 2012 alone 65.4% of corn county-years were losses at once.",
         "An insurer cannot rely on one good year to pay for the next bad one. The savings from quiet seasons must be held back and be large enough to carry a run of bad ones.")
-figure("ins_max", "dash_ins_max.png", 6.4, "PARIS insurer view: the worst year, in multiples of average premium.",
+figure("ins_max", "p2_ins_max.png", 6.4, "PARIS insurer view: the worst year, in multiples of average premium.",
        "Bars of 2012 corn and soybean payout as multiples of average premium, with USD figures underneath")
 reading("The same 2012 corn season is measured three ways: 2.92 times an average year's premium (USD 29,779 against USD 10,210), 2.70 times that year's own premium, and 3.72 times the average expected payout. Soybeans reach 2.81 times an average premium.",
         "Which yardstick to use is a business choice, but all three say the same thing: a 2012-type year pays out close to three years of premium at once.",
         "This is the number that sizes the reserve. The product head should be able to survive a 2012-type year without a second round of funding.")
+
+figure("ins_calc", "p2_ins_calc.png", 4.4, "PARIS insurer view: Size the book, for 10,000 insured acres of corn.",
+       "Calculator panel: 10000 acres of corn, premium 620,400 dollars, expected payout 496,320 dollars, 2012-type payout 1,811,568 dollars, capital beyond premium 1,191,168 dollars", crop=(0, 0, 1130, 609))
+reading("The calculator scales the published per-acre medians to an insurer's own number of acres. For 10,000 acres of corn it gives a premium of $620,400 a season, an expected payout of $496,320, a 2012-type payout of $1,811,568, and $1,191,168 of capital needed beyond that season's premium.",
+        "The 2012 figure is the premium times the 2012 multiple of 2.92, so a book of this size needs about two times its yearly premium on top of what it collects in the bad year. The page itself notes that medians do not add exactly, so the figures are a sizing guide and not a forecast.",
+        "This turns the reserve rule into money the product head can take to a finance committee or a reinsurer: the question becomes whether $1.2 million of capital for 10,000 acres is available, not whether the product is attractive on average.")
 
 # =============================================================== 7 farmer
 chapter("7. Findings for the farmer")
 para("The same data tells the farmer a different story. A farmer does not need a portfolio loss ratio; the questions are what the cover costs, how often it pays, and how often it would have failed to pay when the crop did. "
      "The Farmer tab of the PARIS page answers these in plain words, with each term defined where it appears.")
 head("7.1 What it costs and how often it pays", 2)
-figure("farm_term", "dash_farm_term.png", 6.4, "PARIS farmer view, Indiana corn: cost, payout rule and how often the cover pays.",
+figure("farm_term", "p2_farm_term.png", 6.0, "PARIS farmer view, Indiana corn: cost, payout rule and how often the cover pays.",
        "Farmer view headline and two grids of 100 dots: 9 loss seasons and 27 payout seasons per 100")
 reading("The headline reads: expect a damaging corn season about once a decade; cover costs about USD 62.04 an acre a season and pays a quarter of the sum insured when it fires, but it can miss a real loss. "
         "For Indiana the cover did not pay in 45.3% of loss years on the held-out test, and in 2016 to 2025 it missed 3 of 3 loss years. "
         "Two grids of 100 seasons show that about 9 are crop losses while the trigger pays in about 27.",
         "The trigger pays more often than losses happen, so some payouts arrive in good years and some bad years get nothing. These are two separate counts, not the same seasons. 2012 was the worst year, when 65.4% of county-years were losses.",
         "A farmer can see that the cover is a partial protection with a real chance of a miss, and can decide whether it fits alongside other cover. Honest framing also protects the insurer from complaints after a missed loss.")
-head("7.2 Look up your own county", 2)
-figure("farm_county", "dash_farm_county.png", 6.3, "PARIS county lookup for Shelby, Indiana, corn: yield by year, loss years and trigger payments.",
-       "Line chart of Shelby county corn yield with loss years and payout rings, and a hit, miss and false alarm grid")
+head("7.2 Three real seasons and one season in money", 2)
+para("A rate such as 27% is hard to feel. The farmer view therefore picks one county, Shelby in Indiana, and shows three real seasons, then follows one acre through a season in dollars. A loss year here means a harvest below 85% of the county's normal trend.")
+figure("farm_story", "p2_farm_story.png", 6.4, "PARIS farmer view: three real seasons in Shelby County, Indiana, corn.",
+       "Three cards: 2012 harvest 62.4 against trend 162 and paid; 2002 harvest 121.9 against 137.5 and paid; 2010 harvest 139.7 against 157.1 and did not pay")
+reading("In 2012 the harvest was 62.4 bushels an acre against a trend of 162, or 39% of trend: a real loss, and the cover paid. In 2002 the harvest was 121.9 against 137.5 (89%), not a counted loss, yet the cover paid, which is a false alarm. In 2010 the harvest was 139.7 against 157.1, also 89% of trend, not below the 85% line, and the cover did not pay. "
+        "The note below says Shelby missed 0 of 2 loss years in these 26 seasons.",
+        "The same 89% harvest produced a payment in 2002 and none in 2010, because the trigger follows the weather and not the yield. The cover pays on heat, and heat does not line up with every shortfall.",
+        "A farmer learns that a harvest 11% under trend may get nothing, and that a payment does not prove a loss. The insurer gets a plain way to explain why two similar seasons were treated differently before a dispute arises.")
+figure("farm_example", "p2_farm_example.png", 6.4, "PARIS farmer view: one season in money for one acre of corn insured for USD 730.",
+       "Three bars: you pay 62.04 dollars, trigger fires you get 183 dollars, trigger does not fire you get 0 dollars even if your crop failed")
+reading("For one acre of corn insured for $730 (backed out of the median premium, so a derived figure), the farmer pays $62.04 once, receives $183 if the trigger fires, and receives $0 if it does not fire, even if the crop failed. "
+        "The calculator on the same page extends this to ten seasons: the farmer pays about $621 and can expect about $496 back, with the trigger firing in about 27% of seasons.",
+        "The payout is a fixed amount, not worked out from how much crop was lost. Over many seasons the farmer pays more than is expected back, because the price carries the 25% loading, and no US subsidy is modelled.",
+        "For a farmer the value of the cover lies in cash arriving at a bad moment, not in a profit over time. Saying this plainly is what keeps the product honest, and it tells the insurer that sales must rest on cash-flow protection and not on expected return.")
+head("7.3 Look up your own county", 2)
+figure("farm_county", "p2_farm_county.png", 6.5, "PARIS county lookup for Shelby, Indiana, corn: yield by year, loss years and trigger payments.",
+       "Search box and a county card with a line chart of yield, loss years and payout rings, and a hit, miss and false alarm grid")
 reading("For Shelby, Indiana, a usable station lies within 30 km in all 26 seasons (median distance 0.5 km). The trigger, days above 35 °C set to pay about one season in four, costs 8.4% of the sum insured (USD 62.38 an acre) and paid in 27% of seasons. "
-        "The loss years were 2011 and 2012 and the trigger paid in both: 2 hits, 0 misses, 5 false alarms and 19 quiet seasons.",
-        "Shelby is a good case: the trigger caught both real losses. The five false alarms are the price of that protection. County results are in-sample, and there is no held-out figure for a single county.",
+        "The loss years were 2011 and 2012 and the trigger paid in both: 2 hits, 0 misses, 5 false alarms and 19 quiet seasons. A note says that county results are in-sample and that there is no held-out figure for a single county.",
+        "Shelby is a good case: the trigger caught both real losses, and the five false alarms are the price of that protection. Other counties did miss losses, which is why the lookup exists.",
         "The lookup lets a farmer test the cover against their own history before buying. The insurer, in turn, can use it to explain why a given county was or was not offered cover.")
-head("7.3 Where the cover misses more", 2)
-figure("farm_map", "dash_farm_map.png", 6.3, "PARIS farmer view: map of corn miss rate by state on the held-out test.",
+head("7.4 Where the cover misses more", 2)
+figure("farm_map", "p2_farm_map.png", 6.3, "PARIS farmer view: map of corn miss rate by state on the held-out test.",
        "Map of five Corn Belt states coloured by held-out corn miss rate with ranked bars")
 reading("Each state carries its held-out miss rate and a colour: green below 30%, amber from 30% to under 50%, magenta from 50%. Illinois (18%) and Nebraska (26%) are green, Iowa (30%) and Indiana (45%) amber, and Minnesota (72%) magenta. "
         "The side panel shows the selected state's rank and the plain-language reading: in Indiana the cover did not pay in 45.3% of loss years.",
         "Where a farmer lives matters as much as what is bought. Minnesota farmers on this trigger would miss roughly seven losses in ten.",
         "A farmer in a magenta state is better served by a yield-based policy, which pays on the farm's own yield, than by weather cover alone. Farmers in the 87 counties with no usable station should ask for a closer station or a yield-based policy.")
+
+head("7.5 How it compares with a yield policy", 2)
+figure("farm_compare", "p2_farm_compare.png", 6.4, "PARIS farmer view: weather cover and yield cover are different, with questions to ask before buying.",
+       "Table comparing weather cover and yield cover on what is measured, when it pays, how much and the weak spot, and five questions to ask before buying")
+reading("The table sets the weather cover against a yield cover on four rows: what is measured (weather at a station or grid against harvest yield), when it pays, how much (a fixed 25% of the sum insured against an amount that depends on the size of the shortfall), and the weak spot (it can miss a real loss against yield having to be measured first). Five questions follow, such as which station is used, how far it is, what level triggers payment, and how many past loss years it missed.",
+        "The two covers fail in different ways: weather cover is quick and cheap to run but can miss, yield cover follows the loss but needs the yield measured first. The questions turn the study's own findings, station distance and past misses, into things a farmer can ask a seller.",
+        "A farmer in a state where the held-out miss rate is high can use the table to see why a yield-based policy may fit better. The page marks the table as general description and the questions as judgement, not results from the project data, so a team member should confirm the wording before it is relied on.")
 
 # =============================================================== 8 insights
 chapter("8. Insights and recommendation")
@@ -545,6 +585,8 @@ para("The limit that most weakens the recommendation is the thin later-year test
      "The trigger type was chosen on all years, and the yield trend that defines a loss was also fitted on all years, so a rerun on past years only could differ. "
      "One drought can drive a large share of the hits, as 2012 did. County yields mix irrigated and rain-fed farms, one station stands for a whole county, and a yield below 85% of trend is only a proxy for farm loss. "
      "Prices are illustrative.")
+para("The prototype has its own limits. The revised PARIS page was read by an AI model playing a Class 10 student, given only screenshots and visible text. It scored the earlier page 6 out of 10: price, cost and the fact that a loss can go unpaid were clear, but how often was not, and it was unsure which pay frequency to believe, because 1 in 4, 27% and 25% come from different analyses. "
+     "The page also does not show the exact trigger level, and no real students, phones, screen readers or farmers have tested it. Appendix H lists what the revision changed.")
 para("External validity is not shown. In the exploratory India pilot, the best trigger in each state still missed 57% of district losses (73% for a random trigger), set against a scheme that caps the farmer's Kharif premium at 2% {pib}. "
      "Reproducibility is partly shown: the held-out script reproduced all ten in-sample rows of best_trigger_region, and the corn 2016 to 2025 counts and the fixed-trigger leave-one-year-out rates were recomputed in Databricks SQL and matched, "
      "but no classmate has rerun the notebooks from a clean workspace, and NASS refreshes its bulk file, so a new download can differ. With more time we would choose triggers and fit trends on past years only and weight several stations.")
@@ -674,6 +716,10 @@ head("Appendix H. Dashboards, job runs and how to rerun", 2)
 para("**Published Databricks dashboard** (sign-in needed): " + DASH_URL + " . It reads only the notebook 14 views. Its miss rates are in-sample, so the held-out findings in Chapters 6 and 8 replace them for decisions. Pages 1 and 2 are in " + Fg("dbx12") + " and pages 3 and 4 in " + Fg("dbx34") + ".", size=10)
 para("**PARIS page.** docs/dashboard/insights_dashboard.html in the repository is a single offline page with insurer and farmer views for the US Corn Belt and the India pilot. Its export script, export_paris_data.py, checks itself against the published figures. "
      "Photos on the page are AI-generated illustrations, not project data.", size=10)
+para("**Prototype revision, 5 December 2026.** The page was rewritten to explain itself: a Start here block with four steps, fifteen picture cards per view, tap-to-define words, a USA map and an India map, and new panels for three real seasons, one season in money and who pays the premium. "
+     "Specialist panels were deleted rather than hidden: the state rings, the three-test slope chart, the county hexagon map, the station-distance chart and the reserve runway. The embedded county data block is byte-identical before and after (checked by SHA-256), "
+     "and the loss ratios, the 2012 multiples and the count of over-premium seasons were recomputed from the yearly rows and matched. Two consequences for this report: the station-distance finding (Figure " + str(FN["distance"]) + ") now rests on the project figure and the Databricks dashboard, not on the PARIS page, and the weather-against-yield table in Figure " + str(FN["farm_compare"]) + " is general description, not a project result. "
+     "Source: docs/dashboard/PARIS_Dashboard_Change_Specification.docx.", size=10)
 para("**Job runs.** 39815730124059 (16 November, notebooks 06–15; notebook 14 failed), 995256526456964 (16 November, notebooks 07–09, 11 and 13–15; succeeded) and 629608201030392 (India pilot, notebooks 19–22; succeeded). "
      "Notebooks: " + REPO + "/tree/main/databricks and " + REPO + "/tree/main/notebooks_ipynb . Team board: " + BOARD + " .", size=10)
 para("**To rerun.** Clone " + REPO + " into a Databricks Git folder. On serverless compute, run notebooks 00 to 15 in databricks/ in numeric order (01 to 03 download the public files), then run python databricks/dashboard/build_dashboard.py --deploy. "

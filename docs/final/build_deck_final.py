@@ -447,14 +447,13 @@ finish()
 
 # ================================================================= 7 insurer findings
 new_slide(PAPER, (96, 150, 1720, 90), "Insurers get a trigger, a price and a no-sell list", 62, INK,
-          notes="This is the PARIS dashboard insurer view for US corn. The headline on the left reads: price corn at 8.5 percent of sum insured, paid once per season; hold 2.9 years of average premium for a 2012-type year; "
-                "and expect the trigger to miss 24 to 100 percent of losses out of sample. On the right, each ring is a state's held-out miss rate: Illinois 18 percent, Nebraska 26, Iowa 30, Indiana 45 and Minnesota 72. "
-                "The two dot grids show Indiana: 11 of 100 losses missed when scored on the same years that set the trigger, 45 of 100 when each year is held out. "
-                "Held out means for each year, the trigger is chosen without that year.")
+          notes="This is the USA map from the PARIS dashboard insurer view, corn, held-out test. Colour and number give the share of loss years that each state's best weather trigger did not pay: Illinois 18 percent, Nebraska 26, Iowa 30, Indiana 45 and Minnesota 72. "
+                "Green is under 30 percent, amber 30 to under 50, magenta 50 or more. Held out means that for each year, the trigger is chosen without that year. The page headline reads: charge 8.5 percent of sum insured, once per season, "
+                "and keep 2.9 years of average premium ready for a 2012-type year. Later years can be worse: on 2016 to 2025 the triggers missed 24 to 100 percent of losses.")
 eyebrow(96, 76, "6 · FINDINGS FOR THE INSURANCE COMPANY", CORAL)
 title()
-w, h = figure("dash_ins_basis", 104, 270, 830, alt="PARIS insurer view for US corn: price headline, pay rule, and held-out miss rate by state with dot grids for Indiana")
-text(96, 270 + h + 24, 850, 64, "PARIS insurer view, US corn. Left: price and payout rule. Right: share of loss years each state's best trigger misses when each year is held out (lower is better).",
+w, h = figure("p2_ins_map", 104, 270, 600, crop=(0, 0, 1170, 1245), max_h=620, alt="PARIS USA map for corn, held-out test: share of loss years missed by state, Illinois 18, Nebraska 26, Iowa 30, Indiana 45, Minnesota 72 percent")
+text(96, 270 + h + 24, 640, 90, "PARIS insurer view, USA map, US corn. Share of loss years each state's best trigger misses when each year is held out (lower is better): green under 30%, amber 30–50%, magenta 50% or more.",
      size=19, color=SKY, lh=1.1)
 cards7 = [("TRIGGER", SKY, "Sell Iowa heat-day and Nebraska rain cover: held-out misses of 30% and 26%, against about 76% and 70% for a random trigger."),
           ("PRICE", LEAF, "Median corn premium is 8.5% of sum insured ($62.04 an acre). The trigger pays 25% of sum insured when it fires."),
@@ -462,9 +461,9 @@ cards7 = [("TRIGGER", SKY, "Sell Iowa heat-day and Nebraska rain cover: held-out
           ("NO-SELL LIST", CORAL, "87 of 470 counties have no usable station within 30 km, and rain cover misses 64% of losses at 20–30 km. Do not sell there.")]
 for k, (hd, c, body) in enumerate(cards7):
     y = 270 + k * 178
-    rect(1000, y, 824, 162, c, radius=22)
-    text(1026, y + 14, 770, 26, hd, size=19, color=WHITE, font=MONO, bold=True)
-    text(1026, y + 46, 776, 112, body, size=26, color=WHITE, lh=1.08)
+    rect(780, y, 1044, 162, c, radius=22)
+    text(806, y + 14, 990, 26, hd, size=19, color=WHITE, font=MONO, bold=True)
+    text(806, y + 46, 994, 112, body, size=28, color=WHITE, lh=1.08)
 footer("In-sample miss rates are optimistic: the held-out test is the one to plan on.")
 finish()
 
@@ -472,7 +471,8 @@ finish()
 new_slide(PAPER, (96, 150, 1720, 90), "Farmers learn what cover costs, when it pays and where it fails", 58, INK,
           notes="This is the PARIS farmer view. The headline says: expect a damaging corn season about once a decade; cover costs about 62 dollars an acre a season and pays a quarter of the sum insured when it fires, but it can miss a real loss. "
                 "Out of 100 Indiana seasons about 9 are crop losses, and the trigger pays in about 27, so some payouts arrive in good years and some bad years get nothing. "
-                "On the right is one real county, Shelby in Indiana: 2011 and 2012 were loss years and the trigger paid in both; it also paid in 5 good seasons, which are false alarms. "
+                "On the right are three real seasons in Shelby County, Indiana: in 2012 the crop was 39 percent of trend and the cover paid; in 2002 harvest was 89 percent of trend, not a counted loss, yet it paid, which is a false alarm; "
+                "in 2010 harvest was also 89 percent of trend, not below the 85 percent line, and it did not pay. Below is one season in money for one acre insured for 730 dollars: pay 62.04, get 183 if the trigger fires and nothing if not. "
                 "Prices of 4.50 and 11.00 dollars a bushel are assumptions, so premiums are study results, not quotes.")
 eyebrow(96, 76, "7 · FINDINGS FOR THE FARMER", LEAF)
 title()
@@ -483,15 +483,27 @@ text(560, 270 + ha + 24, 424, 34, [["The trigger pays in about ", {"text": "27",
 wb, hb = figure("dash_farm_term", 104, 270 + ha + 64, 880, crop=(340, 585, 1690, 925), alt="Two grids of 100 dots: 9 of 100 seasons are crop losses; the trigger pays in about 27 of 100")
 text(96, 270 + ha + 64 + hb + 22, 900, 70, [[{"text": "PARIS farmer view, Indiana corn. ", "bold": True}, "The trigger pays more often than losses happen: it pays in some good years and misses some bad ones."]],
      size=21, color=INK, lh=1.1)
-# right: one real county
-w2, h2 = figure("dash_farm_county", 1100, 270, 700, crop=(855, 366, 2016, 1331), alt="PARIS county lookup for Shelby, Indiana corn: yield by year with loss years, trigger payouts and hit, miss, false alarm counts")
-text(1092, 270 + h2 + 20, 740, 60, [[{"text": "Look up your own county. ", "bold": True}, "Shelby, IN: 2011 and 2012 were losses and the trigger paid in both (2 hits, 0 misses), plus 5 false alarms."]],
-     size=21, color=INK, lh=1.1)
+# right: three real seasons in Shelby County, Indiana, rebuilt natively from the PARIS "Three real seasons" and "One season in money" panels
+text(1040, 262, 784, 34, "Shelby County, Indiana, corn: three real seasons", size=24, bold=True)
+seasons = [("2012 · HIT", LEAF, "Harvest 62.4 of 162 trend bu/ac (39%). A real loss, and the cover paid."),
+           ("2002 · FALSE ALARM", VIOLET, "Harvest 121.9 of 137.5 (89%). Not a counted loss, yet the cover paid."),
+           ("2010 · NO PAYMENT", SKY, "Harvest 139.7 of 157.1 (89%). Not below the 85% line, and no payment.")]
+for k, (hd, c, body) in enumerate(seasons):
+    y = 306 + k * 128
+    rect(1040, y, 784, 116, c, radius=20)
+    text(1062, y + 10, 740, 26, hd, size=19, color=WHITE, font=MONO, bold=True)
+    text(1062, y + 40, 744, 72, body, size=24, color=WHITE, lh=1.08)
+rect(1040, 700, 784, 188, WHITE, radius=20, line="C9CFDE")
+text(1062, 708, 740, 30, [[{"text": "One acre insured for $730, one season", "bold": True}]], size=22)
+for k, (big, lab, c) in enumerate([("$62.04", "you pay", CORN), ("$183", "if the trigger fires", LEAF), ("$0", "if it does not, even if the crop failed", CORAL)]):
+    x = 1062 + k * 250
+    text(x, 746, 236, 56, big, size=44, color=c, bold=True)
+    text(x, 806, 236, 70, lab, size=20, color=INK, lh=1.05)
 for k, (big, lab, c) in enumerate([("18–72%", "of loss years missed, by state (held out)", SKY), ("87 of 470", "counties: no usable station nearby", LEAF)]):
     x = 1040 + k * 396
-    rect(x, 924, 384, 82, c, radius=18)
-    text(x + 16, 924, 150, 82, big, size=32, color=WHITE, bold=True, valign="m")
-    text(x + 172, 924, 200, 82, lab, size=19, color=WHITE, valign="m", lh=1.05)
+    rect(x, 908, 384, 82, c, radius=18)
+    text(x + 16, 908, 150, 82, big, size=32, color=WHITE, bold=True, valign="m")
+    text(x + 172, 908, 200, 82, lab, size=19, color=WHITE, valign="m", lh=1.05)
 footer("Premiums use assumed prices of $4.50 (corn) and $11.00 (soybeans) a bushel: study results, not quotes.")
 finish()
 
@@ -732,24 +744,48 @@ new_slide(PAPER, (96, 150, 1720, 90), "PARIS insurer view: bad years come in bur
                 "2.70 times that year's own premium, 3.72 times an average expected payout.")
 eyebrow(96, 76, "APPENDIX A7 · PARIS INSURER VIEW", BERRY)
 title()
-w, h = figure("dash_ins_year", 104, 270, 860, alt="PARIS bar chart: corn payout against premium by season 2000 to 2025; payout beat premium in 8 of 26 seasons; 2012 loss ratio 2.70")
-w2, h2 = figure("dash_ins_max", 104, 270 + h + 40, 860, alt="PARIS worst year in multiples of average premium: 2012 corn 2.92 times, soybeans 2.81 times, expected payout 0.785 times")
+w, h = figure("p2_ins_year", 104, 270, 780, alt="PARIS bar chart: corn payout against premium by season 2000 to 2025; payout beat premium in 8 of 26 seasons; 2012 loss ratio 2.70")
+w2, h2 = figure("p2_ins_max", 104, 270 + h + 34, 780, alt="PARIS worst year in multiples of average premium: 2012 corn 2.92 times, soybeans 2.81 times, expected payout 0.785 times")
 reads = [("8 OF 26 SEASONS", CORAL, "Payout beat the premium collected in 8 of 26 seasons. Magenta bars are those seasons."),
-         ("BURSTS", VIOLET, "2002, 2011 and 2012 came close together (1.86, 1.77, 2.70). Savings from quiet years must cover them."),
+         ("BURSTS", VIOLET, "2011 and 2012 were back to back (1.77, 2.70) and 2002 reached 1.86. Savings from quiet years must cover them."),
          ("2012 THREE WAYS", SKY, "2.92× an average year's premium, 2.70× that year's own premium, 3.72× the average expected payout."),
          ("WHAT TO DO", LEAF, "Size the reserve for a 2012-type year, not for the average one.")]
 for k, (hd, c, body) in enumerate(reads):
     y = 270 + k * 178
-    rect(1040, y, 784, 162, c, radius=22)
-    text(1064, y + 14, 740, 26, hd, size=19, color=WHITE, font=MONO, bold=True)
-    text(1064, y + 46, 740, 112, body, size=24, color=WHITE, lh=1.08)
+    rect(1000, y, 824, 162, c, radius=22)
+    text(1024, y + 14, 780, 26, hd, size=19, color=WHITE, font=MONO, bold=True)
+    text(1024, y + 46, 780, 112, body, size=24, color=WHITE, lh=1.08)
 footer("One insured acre per county, corn. Source: PARIS page built from the gold tables.", label="A7")
 finish()
 
-# ================================================================= A8 references
+# ================================================================= A8 prototype: what changed and how it was tested
+new_slide(PAPER, (96, 150, 1720, 90), "The PARIS prototype now explains itself, and we tested that", 56, INK,
+          notes="Appendix. The 5 December revision of the PARIS page opens each view with a Start here block in plain words and four steps, then fifteen picture cards, one number each. "
+                "Specialist panels such as state rings, the slope chart, the county hexagon map and the reserve runway were deleted, and a USA map and an India map were added. "
+                "The embedded county data block is byte-identical before and after, so no number changed. An AI reader playing a Class 10 student, given only screenshots and visible text, scored the earlier page 6 out of 10. "
+                "It understood what is sold, what it costs and that a loss can go unpaid, but was unsure how often, and which pay frequency to believe: 1 in 4, 27 percent, 25 percent. These come from different analyses. "
+                "The exact trigger level is not shown. This was not tested with real students, phones, screen readers or farmers.")
+eyebrow(96, 76, "APPENDIX A8 · PROTOTYPE REVISION AND TEST", BERRY)
+title()
+w, h = figure("p2_ins_glance", 104, 270, 800, alt="PARIS insurer view At a glance: fifteen picture cards, one number each, including 8.5 percent price, 62.04 dollars an acre, 0.785 loss ratio, 2.92 times in 2012, held-out misses 17.9 to 72.4 percent, 8 of 26 seasons, 230 counties priced, 87 counties with no usable station")
+text(96, 270 + h + 24, 830, 64, "PARIS insurer view, At a glance: fifteen cards, one number each, under a Start here block that explains the product in four steps.",
+     size=19, color=SKY, lh=1.1)
+reads8 = [("WHAT CHANGED", SKY, "Plain-language Start here, 15 picture cards, tap-to-define words, USA and India maps. Specialist panels were deleted."),
+          ("NO NUMBER CHANGED", LEAF, "The embedded county data block is byte-identical before and after (SHA-256 checked); headline figures recomputed and matched."),
+          ("READER TEST", VIOLET, "An AI reader playing a Class 10 student scored the earlier page 6 of 10: clear on price and unpaid losses, unsure how often."),
+          ("LIMIT", CORAL, "Not tested with real students, phones or farmers. The exact trigger level is still not shown on the page.")]
+for k, (hd, c, body) in enumerate(reads8):
+    y = 270 + k * 178
+    rect(1000, y, 824, 162, c, radius=22)
+    text(1024, y + 14, 780, 26, hd, size=19, color=WHITE, font=MONO, bold=True)
+    text(1024, y + 46, 780, 112, body, size=24, color=WHITE, lh=1.08)
+footer("Source: PARIS_Dashboard_Change_Specification, 5 December 2026 (docs/dashboard).", label="A8")
+finish()
+
+# ================================================================= A9 references
 new_slide(PAPER, (96, 150, 1720, 90), "References behind the method and the numbers", 58, INK,
           notes="Appendix. Full APA list is in the final report. Sources and exact queries for every number are in docs/final/research-notes.md.")
-eyebrow(96, 76, "APPENDIX A8 · REFERENCES", LEAF)
+eyebrow(96, 76, "APPENDIX A9 · REFERENCES", LEAF)
 title()
 refs = [("Design science", "Hevner et al., 2004, MIS Quarterly · Peffers et al., 2007, JMIS", "https://doi.org/10.2753/MIS0742-1222240302"),
         ("Lakehouse and medallion", "Armbrust et al., 2021, CIDR", "https://www.cidrdb.org/cidr2021/papers/cidr2021_paper17.pdf"),
@@ -763,7 +799,7 @@ for k, (a, b, u) in enumerate(refs):
     rect(96, y, 1728, 84, WHITE if k % 2 == 0 else ICE, radius=16)
     text(120, y, 420, 84, a, size=24, bold=True, valign="m")
     text(560, y, 1240, 84, [[{"text": b, "url": u}]], size=22, color=SKY, valign="m")
-footer("Full reference list in the final report. Every number is traced in docs/final/research-notes.md.", label="A8")
+footer("Full reference list in the final report. Every number is traced in docs/final/research-notes.md.", label="A9")
 finish()
 
 # ------------------------------------------------------------------ properties, save
