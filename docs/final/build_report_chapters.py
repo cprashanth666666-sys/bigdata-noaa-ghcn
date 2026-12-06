@@ -1,0 +1,687 @@
+"""Chapter-style final report for Team 4 (mirrors the 11-slide deck order).
+
+Usage: python build_report_chapters.py
+Base: T04_Final_Report_updated.docx (page setup and styles only; body is cleared)
+Writes: T04_Final_Report_v2.docx
+
+Faculty feedback applied: fewer tables (the body keeps one; the rest are in appendices), prose explanation,
+no research questions, chapters in the deck's order, dashboards and images inside the chapters, and every figure
+followed by what it shows, the inference and the business impact.
+All numbers come from research-notes.md, sensitivity_holdout.json, the dashboard screenshots and the earlier report.
+"""
+import ast, os, re
+
+from docx import Document
+from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_COLOR_INDEX
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Inches, Pt, RGBColor
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+FIG = os.path.join(HERE, "figs")
+BASE = os.path.join(HERE, "T04_Final_Report_updated.docx")
+OUT = os.environ.get("REPORT_OUT") or os.path.join(HERE, "T04_Final_Report_v2.docx")
+FONT = "Times New Roman"
+
+REPO = "https://github.com/cprashanth666666-sys/bigdata-noaa-ghcn"
+DASH_URL = "https://dbc-d4bd1829-d2ae.cloud.databricks.com/dashboardsv3/01f1e7efb8d312aa9a04c3e417b618b0/published"
+POSTING = "https://amazon.jobs/en/jobs/10582732/data-engineer-i"
+BOARD = "https://github.com/users/cprashanth666666-sys/projects/1"
+
+# references come from the earlier build script so the list stays identical
+_src = open(os.path.join(HERE, "build_report.py"), encoding="utf-8").read()
+REFS = ast.literal_eval("{" + _src.split("REFS = {", 1)[1].split("\n}\ncited", 1)[0] + "\n}")
+cited = []
+
+doc = Document(BASE)
+body = doc.element.body
+for el in list(body.iterchildren()):
+    if el.tag != qn("w:sectPr"):
+        body.remove(el)
+
+# Figure order is fixed here so prose can refer to any figure by number.
+FIG_ORDER = ["workflow", "architecture", "ev_s3", "ev_catalog", "medallion", "ev_valid", "ins_basis", "held_out", "distance",
+             "dbx12", "dbx34", "ins_year", "ins_max", "farm_term", "farm_county", "farm_map", "later", "ev_spark", "ev_job1", "ev_job2"]
+FN = {k: i + 1 for i, k in enumerate(FIG_ORDER)}
+_fig_seen, _tab = [], [0]
+
+
+def Fg(k):
+    return f"Figure {FN[k]}"
+
+
+def cite(text):
+    def sub(m):
+        nums = []
+        for k in m.group(1).split(","):
+            if k not in REFS:
+                raise KeyError(k)
+            if k not in cited:
+                cited.append(k)
+            nums.append(cited.index(k) + 1)
+        return "".join(f"[{n}]" for n in sorted(nums))
+    return re.sub(r"\{([a-z]+(?:,[a-z]+)*)\}", sub, text)
+
+
+TOKEN = re.compile(r"(\*\*.+?\*\*|\*.+?\*|\[\[.+?\]\]|https?://[^\s;|]+[^\s;|.,)])")
+
+
+def hyperlink(par, url, text, size=None):
+    rid = par.part.relate_to(url, RT.HYPERLINK, is_external=True)
+    h = OxmlElement("w:hyperlink"); h.set(qn("r:id"), rid)
+    r = OxmlElement("w:r"); rpr = OxmlElement("w:rPr")
+    rf = OxmlElement("w:rFonts")
+    for slot in ("w:ascii", "w:hAnsi", "w:cs"):
+        rf.set(qn(slot), FONT)
+    rpr.append(rf)
+    c = OxmlElement("w:color"); c.set(qn("w:val"), "1D5A63"); rpr.append(c)
+    u = OxmlElement("w:u"); u.set(qn("w:val"), "single"); rpr.append(u)
+    if size:
+        s = OxmlElement("w:sz"); s.set(qn("w:val"), str(int(size * 2))); rpr.append(s)
+    r.append(rpr)
+    t = OxmlElement("w:t"); t.text = text; r.append(t); h.append(r)
+    par._p.append(h)
+
+
+def runs(par, text, size=11, bold=False, italic=False):
+    for piece in TOKEN.split(cite(text)):
+        if not piece:
+            continue
+        if piece.startswith("http"):
+            hyperlink(par, piece, piece, size)
+            continue
+        b, i, hl = bold, italic, False
+        if piece.startswith("**"):
+            piece, b = piece[2:-2], True
+        elif piece.startswith("[["):
+            piece, hl = "[" + piece[2:-2] + "]", True
+        elif piece.startswith("*") and len(piece) > 2 and piece.endswith("*"):
+            piece, i = piece[1:-1], True
+        r = par.add_run(piece)
+        r.bold, r.italic = b or None, i or None
+        fonts = r._r.get_or_add_rPr().get_or_add_rFonts()
+        for slot in ("w:ascii", "w:hAnsi", "w:cs"):
+            fonts.set(qn(slot), FONT)
+        r.font.size = Pt(size)
+        if hl:
+            r.font.highlight_color = WD_COLOR_INDEX.YELLOW
+    return par
+
+
+def fmt(p, before=0, after=6, line=1.15, align=None, keep=False, indent=None):
+    f = p.paragraph_format
+    f.space_before, f.space_after, f.line_spacing = Pt(before), Pt(after), line
+    if keep:
+        f.keep_with_next = True
+    if indent is not None:
+        f.left_indent = Inches(indent)
+    if align is not None:
+        p.alignment = align
+
+
+def para(text, after=6, size=11, align=WD_ALIGN_PARAGRAPH.JUSTIFY, **kw):
+    p = doc.add_paragraph()
+    runs(p, text, size=size, **kw)
+    fmt(p, after=after, align=align)
+    return p
+
+
+def head(text, level):
+    p = doc.add_paragraph(style=f"Heading {level}")
+    size = {1: 16, 2: 13, 3: 11.5}[level]
+    r = p.add_run(text)
+    r.bold = True
+    r.font.size = Pt(size); r.font.color.rgb = RGBColor(0, 0, 0)
+    fonts = r._r.get_or_add_rPr().get_or_add_rFonts()
+    for slot in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
+        fonts.set(qn(slot), FONT)
+    fmt(p, before={1: 18, 2: 12, 3: 8}[level], after=6, line=1.0, keep=True)
+    return p
+
+
+def chapter(text):
+    p = head(text, 1)
+    if len(doc.paragraphs) > 12:
+        p.paragraph_format.page_break_before = True
+    return p
+
+
+def figure(key, filename, width, caption, alt, crop=None):
+    """Picture centred, caption below. Figures are numbered by FIG_ORDER."""
+    _fig_seen.append(key)
+    assert FIG_ORDER[len(_fig_seen) - 1] == key, (key, FIG_ORDER[len(_fig_seen) - 1])
+    path = os.path.join(FIG, filename)
+    if crop:
+        from PIL import Image
+        im = Image.open(path).convert("RGB").crop(crop)
+        path = os.path.join(FIG, "_crop_" + filename)
+        im.save(path)
+    p = doc.add_paragraph()
+    fmt(p, before=4, after=2, line=1.0, align=WD_ALIGN_PARAGRAPH.CENTER, keep=True)
+    shape = p.add_run().add_picture(path, width=Inches(width))
+    shape._inline.docPr.set("descr", alt)
+    c = doc.add_paragraph()
+    runs(c, f"**Figure {FN[key]}.** {caption}", size=9.5, italic=False)
+    fmt(c, after=6, line=1.0, align=WD_ALIGN_PARAGRAPH.CENTER)
+
+
+def reading(shows, inference, impact):
+    """The three paragraphs that follow every visualisation."""
+    for lead, txt in (("What it shows. ", shows), ("Inference. ", inference), ("Business impact. ", impact)):
+        p = doc.add_paragraph()
+        runs(p, f"**{lead}**" + txt, size=11)
+        fmt(p, after=4, align=WD_ALIGN_PARAGRAPH.JUSTIFY, indent=0.15)
+    doc.paragraphs[-1].paragraph_format.space_after = Pt(10)
+
+
+def cell_text(cell, text, size, bold=False):
+    p = cell.paragraphs[0]
+    runs(p, text, size=size, bold=bold)
+    fmt(p, after=0, line=1.0, align=WD_ALIGN_PARAGRAPH.LEFT)
+
+
+def table(rows, widths, caption=None, size=8.5, shade=True):
+    """Caption above, header shaded light grey; widths in inches (sum <= 7.0 for 0.75 in margins on Letter)."""
+    assert sum(widths) <= 7.0 + 1e-6, sum(widths)
+    if caption:
+        _tab[0] += 1
+        c = doc.add_paragraph()
+        runs(c, f"**Table {_tab[0]}.** {caption}", size=9.5)
+        fmt(c, before=6, after=3, line=1.0, keep=True)
+    t = doc.add_table(rows=len(rows), cols=len(widths))
+    t.style = "Table Grid"
+    t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    grid = t._tbl.tblGrid
+    for gc, w in zip(grid.findall(qn("w:gridCol")), widths):
+        gc.set(qn("w:w"), str(int(w * 1440)))
+    for i, (row, vals) in enumerate(zip(t.rows, rows)):
+        trpr = row._tr.get_or_add_trPr()
+        trpr.append(OxmlElement("w:cantSplit"))
+        if i == 0:
+            trpr.append(OxmlElement("w:tblHeader"))
+        for cell, v, w in zip(row.cells, vals, widths):
+            cell.width = Inches(w)
+            cell_text(cell, v, size, bold=i == 0)
+            if i == 0 and shade:
+                shd = OxmlElement("w:shd"); shd.set(qn("w:val"), "clear"); shd.set(qn("w:fill"), "E7E7E7")
+                cell._tc.get_or_add_tcPr().append(shd)
+    spacer = doc.add_paragraph(); fmt(spacer, after=4, line=1.0)
+    return t
+
+
+def field(par, instr, size=11):
+    r = par.add_run()
+    for kind, val in (("begin", None), (None, instr), ("separate", None), ("t", "Right-click and choose Update field to build the list."), ("end", None)):
+        if kind in ("begin", "separate", "end"):
+            e = OxmlElement("w:fldChar"); e.set(qn("w:fldCharType"), kind); r._r.append(e)
+        elif kind == "t":
+            t = OxmlElement("w:t"); t.text = val; r._r.append(t)
+        else:
+            it = OxmlElement("w:instrText"); it.set(qn("xml:space"), "preserve"); it.text = val; r._r.append(it)
+    r.font.size = Pt(size); r.font.name = FONT
+
+
+# footer: page number
+sec = doc.sections[0]
+fp = sec.footer.paragraphs[0] if sec.footer.paragraphs else sec.footer.add_paragraph()
+for r in list(fp.runs):
+    r._r.getparent().remove(r._r)
+fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+field(fp, "PAGE", size=9)
+
+# =============================================================== front matter
+p = doc.add_paragraph(); runs(p, "Where weather-triggered crop cover can safely be piloted", size=20, bold=True)
+fmt(p, after=2, line=1.0, align=WD_ALIGN_PARAGRAPH.LEFT)
+p = doc.add_paragraph(); runs(p, "Basis risk and pricing for US Corn Belt corn: a Databricks big data project for an insurer and its farmers", size=13, italic=True)
+fmt(p, after=8, line=1.05, align=WD_ALIGN_PARAGRAPH.LEFT)
+table([["Field", "Entry"],
+       ["Team", "T04 (Team 04), ABDA Skill-Gap Capstone, XIME Bengaluru"],
+       ["Members and roles", "Ashish Kumar Shrivastava (BA05010), Governance Guardian and developer; C. Prashanth (BA05015), Project Captain and Scrum Master; Ishwarya Lakshmi V (BA05023), Data Wrangler; Reva Pradeep (BA05047), Analyst; Shwetha Shyam Mathew (BA05054), Storyteller and Product Owner"],
+       ["Target posting", "Data Engineer I, Amazon, Bengaluru (Job ID 10582732), accessed 27 October 2026: " + POSTING],
+       ["Code and workspace", REPO + " (folders databricks/ and notebooks_ipynb/); Databricks catalog workspace.default"],
+       ["AI assistance", "Declared in Appendix G."]], [1.4, 5.6], size=9, shade=True)
+
+head("Abstract", 2)
+para("Weather-triggered crop cover pays a farmer when rain or heat crosses an agreed line, without any loss inspection. Its weak point is basis risk: "
+     "the farm fails while the weather station reads normal, and nothing is paid. Before each season an insurer's product head must decide which trigger to sell in each state, "
+     "at what price, and where not to sell. We built a Databricks Free Edition pipeline that turns 476 million NOAA weather rows and USDA county yields for 470 Corn Belt counties (2000–2025) "
+     "into weather triggers, scores each trigger against real yield losses, and prices it. The results are shown in two dashboards, one for the insurer and one for the farmer.")
+para("With each year held out, the best corn trigger in each of Illinois, Indiana, Iowa and Nebraska misses 18% to 45% of loss years, against 72% in Minnesota. "
+     "On 2016 to 2025, Iowa (59% missed) and Nebraska (24%) still beat a random trigger (90% and 72%), while Illinois and Indiana have too few later losses to support a sale. "
+     "We therefore recommend a one-season pilot of heat-day corn cover in Iowa and rainfall cover in Nebraska. The main limit is a thin later-year test: only 17 and 25 loss county-years.")
+
+head("Contents", 2)
+p = doc.add_paragraph(); field(p, 'TOC \\o "1-2" \\h \\z \\u'); fmt(p, after=6)
+
+# =============================================================== 1 business problem
+chapter("1. The business problem")
+head("1.1 Why it matters", 2)
+para("A farmer's income rests on a few weeks of weather. In a drought or a heatwave the harvest falls, and the cost lands on the household before any claim is settled. "
+     "Traditional crop insurance pays after an adjuster inspects the field, which is slow and costly to run. Parametric, or index, insurance removes the inspection: it pays a fixed share of the sum insured "
+     "when a measured weather value, such as days above 35 °C or total season rain, crosses a threshold agreed in advance {barnett}.")
+para("The speed has a price. The payout depends on a weather station, not on the farm. If the station records a normal season while the farm suffers, the farmer is not paid. We call that a **miss**. "
+     "If the station records a bad season and the farm is fine, the insurer pays for no loss, which we call a **false alarm**. "
+     "Together these two errors are basis risk, and the literature names it as a central obstacle to demand for index insurance {clarke,jensen}.")
+head("1.2 The decision we support", 2)
+para("The person who has to act on this is the insurer's product head. Before each growing season, that person must choose which weather trigger to sell in each Corn Belt state, "
+     "set a premium that covers the payouts, and decide where cover should not be sold at all. Today the choice rests on judgement, because nobody has measured, county by county and year by year, "
+     "how often each trigger misses a real loss.")
+head("1.3 Purpose and who benefits", 2)
+para("The purpose of this project is to replace that judgement with evidence. Using 26 years of public weather and crop-yield data, we measure how often each trigger misses, price the cover from the same history, "
+     "and recommend where a first pilot is safe. Two groups benefit. The **insurer's product head** gets a trigger to sell, a price and a reserve to hold, and a list of places where cover should not be sold. "
+     "The **farmer** gets an honest picture of what the cover costs, how often it pays, and how often it would have missed a real loss, so that nobody buys protection that is unlikely to pay.")
+head("1.4 Scope and boundaries", 2)
+para("The study covers Iowa, Illinois, Indiana, Minnesota and Nebraska (470 counties), corn and soybeans, 2000 to 2025, and uses a batch bronze, silver and gold PySpark pipeline with burn-cost pricing and a four-page dashboard. "
+     "It leaves out streaming, machine-learning models, paid AWS services such as Glue, Redshift and EMR, and real commercial pricing. "
+     "Free Edition is the course platform and the team had no budget for more. An exploratory India pilot (notebooks 16 to 22) is described only as a limit, because it does not support the recommendation.")
+para("The project is also the team's practical answer to a client brief: Amazon's Data Engineer I posting in Bengaluru, which asks for SQL, data modelling and ETL, big data and AWS skills. "
+     "The posting, our skill-gap scoring and the evidence behind it are in Appendices A and B.")
+
+# =============================================================== 2 data
+chapter("2. The data")
+head("2.1 Three public sources", 2)
+para("The pipeline rests on three public sources, summarised in Table 1. The weather comes from NOAA's Global Historical Climatology Network Daily (GHCN-Daily) {menne,ghcn}, which we read directly from the "
+     "public AWS S3 bucket noaa-ghcn-pds {registry}. One row is one station, one day and one weather element, such as rainfall (PRCP) or maximum temperature (TMAX). "
+     "After loading 2000 to 2025 the table holds 476,111,232 rows from 79,944 station IDs.")
+para("The crop yields come from the USDA National Agricultural Statistics Service Quick Stats crops file {nass}. The raw file has 23,948,579 rows; the annual county yields for corn and soybeans, "
+     "once non-numeric values are removed, come to 2,219,444 rows. One row is one county, crop and year. These yields let us decide, for every county and year, whether the season was a loss. "
+     "The third source is the US Census county gazetteer {census}, which gives each county a centre point. With it we can measure the distance from a county to its nearest weather station.")
+table([["Source", "One row is", "Size", "Key fields", "Licence"],
+       ["NOAA GHCN-Daily (weather)", "one station, day and element", "476.1 M rows, 2000–2025", "station_id, date, element, value, q_flag", "CC0 1.0"],
+       ["USDA NASS Quick Stats (yields)", "one county, crop and year", "23.9 M raw rows; 2.2 M annual yields", "county code, commodity, year, yield value", "US government work"],
+       ["US Census gazetteer (counties)", "one county", "3,222 counties", "county code, centre latitude and longitude", "US government work"]],
+      [1.55, 1.3, 1.45, 1.8, 0.9], caption="The three sources at a glance", size=8.5)
+head("2.2 How the files reach Databricks", 2)
+para("Notebooks 01 to 03 download the files into Unity Catalog Volumes (/Volumes/workspace/default/bigdata and agri_yield) and write them as Delta tables. "
+     "The Volume is only a landing zone: each raw weather file is deleted after it has been loaded, which kept us inside the Free Edition storage and compute quota. "
+     "Notebook 03 extended the weather back from 2019 to 2000 because seven years were too few to judge a trigger.")
+head("2.3 What is wrong with the raw data", 2)
+para("The raw data is not ready to use. NOAA attaches a quality flag to 1,242,172 weather rows, which fail its own checks. NASS withholds some county yields to protect individual farms and writes them as text such as “(D)”. "
+     "Stations also open and close, so a station can be missing for part of a season: only 25.0% of station-years (148,222 of 592,992) have at least 90% of the April to September days we need. "
+     "These three facts shape everything downstream, and Chapter 5 shows how each is handled. The datasheet-style description of the sources follows the practice in {gebru}.")
+head("2.4 A note on the India pilot", 2)
+para("Late in the project we tried the same method in India, using IMD gridded rainfall and temperature and district yields from the Directorate of Economics and Statistics. "
+     "That work is exploratory and sits outside the recommendation; it is described under the limitations in Chapter 10.")
+
+# =============================================================== 3 workflow
+chapter("3. Our workflow")
+para("The workflow is specific to this project: it starts from raw weather and yield files and ends in three answers for the product head. It has six steps, shown in " + Fg("workflow") + ".")
+figure("workflow", "r_workflow.png", 6.9, "The project workflow: six steps and the three decisions it answers.",
+       "Six workflow steps from ingest to validate and publish, with the three decisions: which trigger, what price, where not to sell")
+reading("Six numbered steps with the notebooks that perform them, and under them the three questions the product head actually asks.",
+        "The work is a chain in which every step feeds the next: a weak step early, such as linking a county to a far station, would show up as a higher miss rate at the end.",
+        "Each decision maps to one step of the chain, so the product head can see where an answer comes from and which step to challenge.")
+head("3.1 Steps one and two: ingest, clean and link", 2)
+para("Ingest (notebooks 01 to 03) lands the three sources as Delta tables. Cleaning and linking (notebooks 04 to 07) then does three things. It records data quality in a report table. "
+     "It keeps only station-years in which at least 90% of the April to September days have both rain and maximum temperature. And it links each county in each year to the nearest such station within 30 km, using the distance between the county centre and the station. "
+     "Counties with no usable station within 30 km in a given year are dropped for that year, which is a deliberate choice: we would rather not price a county than price it from a distant station.")
+head("3.2 Steps three and four: features, loss label and trigger scoring", 2)
+para("For every county and year we compute the weather features that a farmer or an insurer would recognise: total April to September rain, the driest 30-day rain total, the number of July and August days above 30 °C and 35 °C, "
+     "and the longest dry spell (days with under 1 mm). The loss label comes from the yield: a county-year is a **loss** when its yield falls below 85% of the county's own linear trend, "
+     "which needs at least 15 years of yields.")
+para("A trigger is one feature with one threshold. We score five indices at five pay rates, which is 25 candidate triggers. Each county-year is then a **hit** (loss and payout), a **miss** (loss, no payout), "
+     "a **false alarm** (payout, no loss) or a quiet season (neither). The basis-risk measure is the miss rate: the share of loss years with no payout. "
+     "For each state and crop we pick the trigger with the fewest misses among those with at most 25% false alarms. A random trigger that pays at the same rate misses one minus its pay rate of losses, "
+     "and we use that as the baseline every real trigger has to beat.")
+head("3.3 Steps five and six: price, validate and publish", 2)
+para("The price of a trigger is its burn cost: the average payout over the years we can observe, with a 25% loading on top. A payout is fixed at 25% of the sum insured, and the sum insured is 85% of the county trend yield times a price per bushel. "
+     "Those prices, 4.50 US dollars for corn and 11.00 for soybeans, are our assumptions, so premiums are study results and not quotes. "
+     "Finally, notebook 14 builds eight views for the dashboard and notebook 15 runs 46 checks on every table. We then added held-out and later-year tests, which Chapters 6 and 8 explain.")
+
+# =============================================================== 4 architecture
+chapter("4. Architecture and software")
+para("Databricks Free Edition is the platform for the whole project. " + Fg("architecture") + " shows how a file travels from a public source to a user.")
+figure("architecture", "r_architecture.png", 6.9, "Architecture: from public sources through Databricks to the insurer and the farmer.",
+       "Five columns: sources, storage, compute, serve and users, with GitHub and Free Edition limits underneath")
+reading("Data flows left to right. The sources are the public S3 bucket, NASS and the Census. They land in Unity Catalog Volumes and Delta tables, are processed by PySpark and SQL notebooks on serverless compute, "
+        "and are served through a small SQL warehouse to a four-page AI/BI dashboard. Underneath sit the GitHub repository and the Python scripts that run on a laptop.",
+        "Everything the product head sees is produced by code that is stored and versioned, not by hand-edited spreadsheets. The same notebooks that wrote the gold tables also feed the dashboard views.",
+        "The insurer can rerun the analysis next season by adding a year of data, and a reviewer can trace any number back to a notebook. The cost is zero, which matters for a pilot that has not yet earned a budget.")
+head("4.1 Databricks", 2)
+para("Databricks holds the storage, the compute and the serving. Unity Catalog organises the data: raw files sit in Volumes and every table, from bronze to gold, is a Delta table in the catalog workspace.default. "
+     "The notebooks are written in PySpark and SQL and run on serverless compute. A Databricks Job runs notebooks 06 to 15 in order, and a SQL warehouse (2X-Small) serves eight views named v_* to the AI/BI dashboard.")
+head("4.2 GitHub and local scripts", 2)
+para("The notebooks live in a GitHub repository ({repo}) in two forms: source files in databricks/ and notebook exports in notebooks_ipynb/. A few small Python scripts run on a laptop. "
+     "One builds and deploys the Databricks dashboard from code, one reruns the held-out tests, and one exports the gold tables into the offline PARIS page. The Databricks command-line tool imports notebooks into the workspace.".replace("{repo}", REPO))
+head("4.3 Limits of the free platform", 2)
+para("Free Edition is serverless only, with one small SQL warehouse, a daily quota and non-commercial terms {databricks}. These limits changed how we worked: we filtered early, partitioned the weather table by year, "
+     "and deleted raw files after loading. They also set the boundary of the project, because Glue, Redshift and EMR, which the job posting names, are paid services.")
+figure("ev_s3", "ev_s3_ingest.png", 5.2, "Notebook 01 reads the public AWS S3 bucket into a Unity Catalog Volume (screenshot, 2 December 2026).",
+       "Databricks notebook cell reading the noaa-ghcn-pds S3 bucket into a Volume")
+reading("The first notebook reads the weather files straight from the public S3 bucket and writes them into a Volume.",
+        "This is the only AWS service we used, and only to read public data: our AWS skill stayed at the first rung, with no Glue, Redshift or EMR.",
+        "No keys, no cost and no private data are involved, so the ingest step can be rerun by anyone. It also marks honestly where a production version would need real AWS services.")
+figure("ev_catalog", "ev_catalog.png", 2.0, "Unity Catalog schema workspace.default and its tables (screenshot, 2 December 2026).",
+       "Catalog explorer listing the tables of the workspace.default schema")
+reading("The schema holds one Delta table per layer output, from ghcn_daily and nass_crops_raw to the gold tables and the pipeline_validation log.",
+        "The catalogue is the data model of the project: names tell a reader which layer a table belongs to and which notebook wrote it.",
+        "A new analyst can find the right table without asking the team, which shortens the hand-over time for the insurer.")
+
+# =============================================================== 5 medallion
+chapter("5. Bronze, silver and gold layers")
+para("The pipeline follows the lakehouse medallion pattern {armbrust}: bronze keeps the data as it arrived, silver cleans and links it, and gold holds the tables that answer the business question. "
+     + Fg("medallion") + " shows the layers and the notebooks that build them.")
+figure("medallion", "c_pipeline.png", 6.9, "Business decision, data and medallion pipeline (drawn in Figma from notebooks 00–15).",
+       "Five panels: raw files, bronze, silver, gold and dashboard, with the quality log underneath")
+reading("Five panels from public files to the dashboard, each with the notebooks that build it, and a quality log under the whole chain.",
+        "Each layer has one job, so a problem can be placed: a wrong total is either a loading problem (bronze), a linking problem (silver) or a scoring problem (gold).",
+        "The product head can ask for a change at the right layer, such as a stricter 90% rule in silver, without redoing the whole analysis.")
+head("5.1 Bronze: as published", 2)
+para("Bronze holds ghcn_daily and ghcn_stations, plus the raw NASS crops table nass_crops_raw. The weather keeps its raw units (tenths of a millimetre and tenths of a degree Celsius) and its NOAA quality flags, "
+     "and it is partitioned by year. Nothing is thrown away here, because a later question may need the original values. The table holds 476.1 million weather rows and 23.9 million crop rows.")
+head("5.2 Silver: clean and linked", 2)
+para("Silver turns the raw tables into something one can join. Yields are cast to numbers with try_cast, because serverless Databricks runs in ANSI mode and a plain cast fails on a value such as “(D)”; 105 non-numeric yields are dropped. "
+     "The table station_year_quality keeps a station-year only if at least 90% of the 183 April to September days have rain and maximum temperature; 148,222 of 592,992 station-years pass. "
+     "The table county_year_station then links each county-year to its nearest usable station within 30 km. It holds 55,388 county-years and no duplicates.")
+head("5.3 Gold: ready for decisions", 2)
+para("Gold holds the tables the dashboard reads: the yearly weather features, the longest dry spell, the county yield trend and loss label, the scores of all 25 triggers (13,159 county-level scores, none with inconsistent counts), "
+     "the best trigger per state and crop, and the premium and portfolio tables. Eight views named v_* sit on top of these tables for the dashboard.")
+head("5.4 Quality checks", 2)
+para("Quality is checked in two places. The table dq_report records null rates and flag shares; pipeline_validation records the result of 46 checks across all modules, and all 46 passed on 16 November 2026. "
+     "Against the quality dimensions in {wang}, completeness is the weak spot (444,770 of 592,992 station-years are too patchy and are not used), validity needed filtering (1,242,172 flagged weather rows and 105 non-numeric yields), "
+     "and uniqueness and consistency produced no failures. Appendix C lists the full results.")
+figure("ev_valid", "ev_validation.png", 5.4, "Notebook 15 output: 46 of 46 pipeline checks passed (screenshot, 2 December 2026).",
+       "Notebook output listing pipeline validation checks, all passing")
+reading("The final notebook checks row counts and content rules for every module and writes the verdicts to a table; every row reads as passed.",
+        "99.74% of weather rows carry no NOAA flag and the derived tables are internally consistent, so the numbers in later chapters are not the product of a broken join or a silent cast failure.",
+        "A reader can trust the headline figures enough to act on them. The limit is that these are assertions, not a unit-test framework, so a code change could still break something that the checks do not look at.")
+
+# =============================================================== 6 insurer
+chapter("6. Findings for the insurance company")
+para("This chapter answers the product head's three questions in turn: which trigger to sell, what to charge and reserve, and where not to sell. We show the findings through the PARIS dashboard (Parametric Agri Risk Insurance System), "
+     "an offline page built from the gold tables, and through the published Databricks dashboard. Miss rates are given in two ways: **in-sample**, scored on the years that set the trigger, and **held out**, where each year is scored by a trigger chosen without it. "
+     "The held-out rate is the honest one.")
+head("6.1 The insurer's view at a glance", 2)
+figure("ins_basis", "dash_ins_basis.png", 6.0, "PARIS insurer view for US corn: price and payout rule (left) and held-out miss rate by state (right).",
+       "PARIS insurer view: price corn at 8.5 percent of sum insured, and held-out miss rates by state with dot grids for Indiana")
+reading("The headline reads: price corn at 8.5% of sum insured, paid once per season; hold 2.9 years of average premium for a 2012-type year; and expect the trigger to miss 24% to 100% of losses out of sample. "
+        "Under it sit a median premium of 8.5% (USD 62.04 an acre, across 230 priced counties), a long-run loss ratio of 0.785, and the contract terms: a payout of 25% of the sum insured, about one season in four. "
+        "On the right, one ring per state gives the held-out miss rate: Illinois 17.9%, Nebraska 26.1%, Iowa 30.3%, Indiana 45.3%, Minnesota 72.4%. Two dot grids compare Indiana in-sample (11 of 100 losses missed) with held out (45 of 100).",
+        "Price, reserve and basis risk have to be read together. A cheap, frequent payout is only a good product if the trigger hits the right years, and the gap between the two dot grids shows how far a same-year score can mislead.",
+        "The product head gets one screen on which to decide the offer: the premium to charge, the size of the worst year to hold capital for, and the share of losses the customer will still carry unpaid.")
+head("6.2 Which trigger to sell", 2)
+para("Notebook 11 picks, for each state, the trigger with the fewest misses among those with at most 25% false alarms. Scored on the same years that set its thresholds, the choices look good. "
+     "" + Fg("held_out") + " compares that in-sample score with the held-out score and with a random trigger.")
+figure("held_out", "c_corn.png", 6.6, "Corn: miss rate (share of loss county-years with no payout), 2000–2025. Soybeans are in Appendix E {kelleher}.",
+       "Dot plot: in-sample, held-out and random miss rates for five states")
+reading("For each state, an open circle gives the in-sample miss rate, a filled circle the held-out rate, and a grey bar the rate of a random trigger that pays as often. "
+        "Held out, Illinois misses 18% (16% in-sample), Indiana 45% (11%), Iowa 30% (32%), Nebraska 26% (28%) and Minnesota 72% (55%); random triggers miss 70% to 81%.",
+        "Four states clearly beat chance. Indiana's apparently excellent in-sample result was largely an artefact of scoring on the same years, and Minnesota's trigger sits close to a random one (72% against 81%). "
+        "Iowa and Nebraska hold up almost unchanged when the year is held out.",
+        "Plan on the held-out figure. Selling Indiana on its 11% would promise farmers four times better protection than the data supports, and Minnesota should not be sold on weather alone.")
+head("6.3 Where not to sell", 2)
+para("A weather trigger is only as good as the station behind it. " + Fg("distance") + " shows how the miss rate changes as the nearest usable station gets farther from the county.")
+figure("distance", "c_distance.png", 6.6, "Corn: miss rate by distance to the station, trigger paying in 20% of years (in-sample).",
+       "Bars of miss rate by distance band for heat-day and rain triggers")
+reading("At 0–10, 10–20 and 20–30 km the corn heat-day trigger misses 33%, 32% and 32% of losses, while the season-rain trigger misses 53%, 51% and 64%. "
+        "Rain similarity between stations falls from a correlation of 0.91 to 0.80 by 30 to 40 km, whereas heat stays near 0.89.",
+        "Heat is regional, so a station 30 km away still sees much the same heat. Rain is local, so a distant rain gauge says little about the farm. Rain cover therefore needs a close station, and heat cover is more forgiving.",
+        "The insurer should sell rain-based cover only where a usable station is close. In 87 of the 470 counties no usable station lies within 30 km in any year, and in 155 counties a usable station exists in fewer than half the years. Those counties go on the no-sell list.")
+figure("dbx12", "dbx_p12.png", 6.6, "Databricks dashboard pages 1 and 2 (corn filter, 24 November 2026): county miss rate, station coverage, miss rate by distance and station similarity.",
+       "Databricks dashboard: county miss-rate map, coverage map, miss by distance and similarity curve")
+reading("The top row maps each county's miss rate (darker is worse) and the share of years in which a usable station lies within 30 km (lighter counties are poorly covered). "
+        "The bottom row repeats the distance finding for all five indices, and shows rain correlation between stations falling steadily with distance while heat correlation barely moves.",
+        "Miss rates and coverage are not spread evenly: a handful of counties carry most of the pain, and the light-coloured counties on the coverage map are the ones where a farmer is least likely to be paid.",
+        "The maps turn the no-sell list into a place-by-place tool. The miss rates on this dashboard are in-sample, so they are used to locate problems, while the held-out figures set the price and the offer.")
+head("6.4 What to charge and what to reserve", 2)
+para("The price of each trigger is its burn cost plus a 25% loading. For corn the median premium is 8.5% of the sum insured (USD 62.04 an acre) and for soybeans 9.1% (USD 48.95), at our assumed prices of 4.50 and 11.00 US dollars a bushel. "
+     "Within corn, the median premium is 7.8% (USD 59.30) in Iowa and 8.5% (USD 59.24) in Nebraska.")
+figure("dbx34", "dbx_p34.png", 6.3, "Databricks dashboard pages 3 and 4 (corn filter, 24 November 2026): premium map and distribution, money tiles, payout against premium by year.",
+       "Databricks dashboard: premium per acre map, premium distribution, payout tiles and payout versus premium by year")
+reading("The premium map and histogram show that most counties price at 8% to 9% of the sum insured. The tiles give the portfolio of one insured acre per county: an expected annual payout of USD 8,014.53, "
+        "a worst-year payout of USD 29.78 thousand in 2012, and a worst-year loss ratio of 2.7. The line chart plots payout against premium for each year.",
+        "Payouts are small in most years and spike in a few: 2002 and 2012 stand out, and from 2014 onwards payouts sit below the premium collected for most years. The long-run loss ratio of 0.79 follows from pricing at burn cost plus 25%, so it is by construction and not a sign of profit.",
+        "Premium alone does not make the product safe. The reserve has to be sized for a bad year, not an average one, and the premium level is a floor that a real price must cover with expenses and capital cost on top.")
+figure("ins_year", "dash_ins_year.png", 6.4, "PARIS insurer view: corn payout against premium by season, portfolio of one insured acre per county.",
+       "Bar chart of payout by season 2000 to 2025 with premium ticks; 2012 loss ratio 2.70")
+reading("Each bar is a season's payout and each tick is that season's premium; magenta bars are seasons in which payout beat premium. Payout beat premium in 8 of 26 seasons, and the worst loss ratios were 2012 (2.70), 2002 (1.86) and 2011 (1.77).",
+        "Bad seasons come in bursts: 2011 and 2012 were back to back, 2002 and 2005 to 2007 also ran above premium, and in 2012 alone 65.4% of corn county-years were losses at once.",
+        "An insurer cannot rely on one good year to pay for the next bad one. The savings from quiet seasons must be held back and be large enough to carry a run of bad ones.")
+figure("ins_max", "dash_ins_max.png", 6.4, "PARIS insurer view: the worst year, in multiples of average premium.",
+       "Bars of 2012 corn and soybean payout as multiples of average premium, with USD figures underneath")
+reading("The same 2012 corn season is measured three ways: 2.92 times an average year's premium (USD 29,779 against USD 10,210), 2.70 times that year's own premium, and 3.72 times the average expected payout. Soybeans reach 2.81 times an average premium.",
+        "Which yardstick to use is a business choice, but all three say the same thing: a 2012-type year pays out close to three years of premium at once.",
+        "This is the number that sizes the reserve. The product head should be able to survive a 2012-type year without a second round of funding.")
+
+# =============================================================== 7 farmer
+chapter("7. Findings for the farmer")
+para("The same data tells the farmer a different story. A farmer does not need a portfolio loss ratio; the questions are what the cover costs, how often it pays, and how often it would have failed to pay when the crop did. "
+     "The Farmer tab of the PARIS page answers these in plain words, with each term defined where it appears.")
+head("7.1 What it costs and how often it pays", 2)
+figure("farm_term", "dash_farm_term.png", 6.4, "PARIS farmer view, Indiana corn: cost, payout rule and how often the cover pays.",
+       "Farmer view headline and two grids of 100 dots: 9 loss seasons and 27 payout seasons per 100")
+reading("The headline reads: expect a damaging corn season about once a decade; cover costs about USD 62.04 an acre a season and pays a quarter of the sum insured when it fires, but it can miss a real loss. "
+        "For Indiana the cover did not pay in 45.3% of loss years on the held-out test, and in 2016 to 2025 it missed 3 of 3 loss years. "
+        "Two grids of 100 seasons show that about 9 are crop losses while the trigger pays in about 27.",
+        "The trigger pays more often than losses happen, so some payouts arrive in good years and some bad years get nothing. These are two separate counts, not the same seasons. 2012 was the worst year, when 65.4% of county-years were losses.",
+        "A farmer can see that the cover is a partial protection with a real chance of a miss, and can decide whether it fits alongside other cover. Honest framing also protects the insurer from complaints after a missed loss.")
+head("7.2 Look up your own county", 2)
+figure("farm_county", "dash_farm_county.png", 6.3, "PARIS county lookup for Shelby, Indiana, corn: yield by year, loss years and trigger payments.",
+       "Line chart of Shelby county corn yield with loss years and payout rings, and a hit, miss and false alarm grid")
+reading("For Shelby, Indiana, a usable station lies within 30 km in all 26 seasons (median distance 0.5 km). The trigger, days above 35 °C set to pay about one season in four, costs 8.4% of the sum insured (USD 62.38 an acre) and paid in 27% of seasons. "
+        "The loss years were 2011 and 2012 and the trigger paid in both: 2 hits, 0 misses, 5 false alarms and 19 quiet seasons.",
+        "Shelby is a good case: the trigger caught both real losses. The five false alarms are the price of that protection. County results are in-sample, and there is no held-out figure for a single county.",
+        "The lookup lets a farmer test the cover against their own history before buying. The insurer, in turn, can use it to explain why a given county was or was not offered cover.")
+head("7.3 Where the cover misses more", 2)
+figure("farm_map", "dash_farm_map.png", 6.3, "PARIS farmer view: map of corn miss rate by state on the held-out test.",
+       "Map of five Corn Belt states coloured by held-out corn miss rate with ranked bars")
+reading("Each state carries its held-out miss rate and a colour: green below 30%, amber from 30% to under 50%, magenta from 50%. Illinois (18%) and Nebraska (26%) are green, Iowa (30%) and Indiana (45%) amber, and Minnesota (72%) magenta. "
+        "The side panel shows the selected state's rank and the plain-language reading: in Indiana the cover did not pay in 45.3% of loss years.",
+        "Where a farmer lives matters as much as what is bought. Minnesota farmers on this trigger would miss roughly seven losses in ten.",
+        "A farmer in a magenta state is better served by a yield-based policy, which pays on the farm's own yield, than by weather cover alone. Farmers in the 87 counties with no usable station should ask for a closer station or a yield-based policy.")
+
+# =============================================================== 8 insights
+chapter("8. Insights and recommendation")
+head("8.1 What the data tells us", 2)
+para("**Scoring a trigger on the years that built it flatters it.** Indiana corn missed 11% of losses in-sample but 45% when each year was held out, and Minnesota's trigger moved from 55% to 72%. "
+     "The held-out and later-year tests, not the in-sample score, are the ones to plan on.")
+para("**Iowa and Nebraska keep an edge in later years.** We set thresholds on 2000 to 2015 and tested them on 2016 to 2025, as " + Fg("later") + " shows. Iowa corn missed 10 of 17 losses (59%) against 90% for a random trigger, "
+     "and Nebraska missed 6 of 25 (24%) against 72%. Without the drought year 2012, in-sample misses were 51% in Iowa and 35% in Nebraska, so the result does not rest on one season.")
+figure("later", "r_later_years.png", 6.0, "Corn, 2016–2025: share of loss county-years missed by the trigger set on 2000–2015, against a random trigger.",
+       "Dot plot of later-year miss rates for five states against random triggers")
+reading("Each row is a state. The dot is the share of 2016 to 2025 loss county-years the trigger missed, with the number of losses beside the state name, and the grey bar is a random trigger paying at the same rate.",
+        "Iowa, Minnesota and Nebraska beat chance; Nebraska by a wide margin. Illinois (6 of 7 missed) and Indiana (3 of 3) have too few losses in those years to show anything, and their dots sit at or near the random bars. Minnesota, near chance in the held-out test, is not a sale.",
+        "Only Iowa and Nebraska pass both tests, so only they go forward. The sample is small, with 17 and 25 loss county-years, which is why the recommendation is a limited pilot and not a launch.")
+para("**One drought carries much of the loss history.** The year 2012 accounts for 52 of Illinois's 140 and 55 of Iowa's 145 corn loss county-years. "
+     "**Rain cover weakens with distance**, as Chapter 6 showed, and pricing at burn cost gives corn premiums of about 8% to 9% of the sum insured.")
+head("8.2 Recommendation to the product head", 2)
+para("Because the data shows that Iowa's heat-day trigger and Nebraska's rainfall trigger, set on 2000 to 2015, miss 59% and 24% of 2016 to 2025 corn losses against 90% and 72% for random triggers, "
+     "we recommend a limited one-season pilot of those two corn covers, with the limit that the test rests on only 17 and 25 loss county-years.")
+para("**Action.** Before the 2027 season, offer limited corn cover. In Iowa, pay when days above 35 °C put the season in the worst 20% of years. In Nebraska, pay on April to September rain in the worst 25% of years, "
+     "and only where a usable station lies within 20 km. Offer both only where the county's past pay rate is at most 40%. Make no new weather-only corn sales in Illinois, Indiana or Minnesota yet.")
+para("**Expected effect.** Direction only: more loss years paid than a random payout at the same cost. A miss rate of 24% to 59% still leaves many farmers unpaid, and buyers must be told. "
+     "Indicative median corn premiums are 7.8% of the sum insured (USD 59.30 an acre) in Iowa and 8.5% (USD 59.24) in Nebraska.")
+para("**How to measure success.** After each harvest, add the season to trigger_eval_county. Success means a miss rate below that of a random trigger with the same pay rate and false alarms of at most 25%. "
+     "One season will not settle the question, so judge on accumulated loss county-years.")
+para("**What would change our mind.** A rerun that fits the trigger and the trend on past years only, in which Iowa or Nebraska does no better than random, means that cover should be dropped. "
+     "Illinois or Indiana beating random on a much larger loss sample would justify reconsidering them.")
+
+# =============================================================== 9 learnings
+chapter("9. Learnings and big data concepts")
+head("9.1 Big data concepts we applied", 2)
+para("**Volume and variety.** The weather table has 476.1 million rows and the crops file 23.9 million, from three different formats: station-day readings, county-year survey estimates and a gazetteer. Handling them together needed a distributed engine rather than a spreadsheet.")
+para("**Distributed processing.** PySpark did the heavy joins and rolling windows over ghcn_daily, including the distance join between counties and stations and the rolling 30-day rain window (notebooks 05 to 09). " + Fg("ev_spark") + " shows one such step.")
+figure("ev_spark", "ev_pyspark.png", 5.4, "Notebook 08: broadcast join and rolling window over ghcn_daily (screenshot, 2 December 2026).",
+       "Databricks notebook code with a broadcast join and a rolling window over the weather table")
+reading("A small table of county-station links is broadcast to every worker and joined to the large weather table, then a window function computes rolling rain totals.",
+        "Broadcasting the small side avoids shuffling 476 million rows, which is what makes the job fit inside a free daily quota.",
+        "The insurer can add years of weather without the run time growing out of reach, which keeps the yearly refresh of the pricing cheap.")
+para("**Partitioning and early filtering.** Weather is partitioned by year and every notebook filters to the April to September season and the needed elements first. This was the answer to the Free Edition quota.")
+para("**Lakehouse and Delta tables.** Bronze, silver and gold are Delta tables in Unity Catalog, so each layer is a durable, queryable table and not a temporary file (Chapter 5).")
+para("**Data quality and testing.** 46 checks, a quality log and the NOAA flags give the pipeline a measurable standard. The checks are assertions inside a notebook; we did not build a unit-test framework.")
+para("**Orchestration.** A Databricks Job ran notebooks 06 to 15 in order. The first run, on 16 November, failed at notebook 14; after the fix a rerun of notebooks 07 to 09, 11 and 13 to 15 succeeded " + f"({Fg('ev_job1')} and {Fg('ev_job2')}).")
+figure("ev_job1", "ev_job_first.png", 6.5, "Job run 39815730124059: first run of notebooks 06–15; notebook 14 failed (screenshot, 2 December 2026).",
+       "Databricks job run showing tasks nb06 to nb15, with nb14 failed")
+reading("The job graph lists each notebook as a task; ten tasks ran and one, notebook 14 (dashboard views), failed.",
+        "A job run shows a failure immediately and points to the task, which a manual run of notebooks one by one might have hidden for days.",
+        "For the insurer, a scheduled job with a visible failure is the difference between a refresh that works every season and a spreadsheet that is quietly out of date.")
+figure("ev_job2", "ev_job_rerun.png", 6.5, "Job run 995256526456964: the rerun after the fix; all tasks succeeded (screenshot, 2 December 2026).",
+       "Databricks job rerun with all tasks succeeded")
+reading("After the fix, the rerun of notebooks 07 to 09, 11 and 13 to 15 passed on every task.",
+        "The failure was found, fixed and proved fixed through the same tool. We have not shown one clean run of notebooks 00 to 15 from an empty workspace, so full reproducibility is not yet demonstrated.",
+        "A next step before any real use is a clean-state rerun by someone outside the team, which also tests the README.")
+head("9.2 What broke and what we learned", 2)
+para("The most useful lesson was that a rule scored on the years that built it can mislead: Indiana corn showed an 11% miss rate in-sample and 45% held out. Reflecting on what broke turns practice into skill {kolb}. "
+     "Four episodes stand out. On 3 November, casting yields failed on values such as “(D)” because serverless Databricks runs in ANSI mode; try_cast and dropping nulls fixed it. "
+     "On 5 November we found seven weather years too few to score triggers and added 2000 to 2018. On 16 November, some county triggers paid in almost every year because many county-years had tied zero heat-day counts, so we dropped triggers paying in more than 40% of years; "
+     "the same day the first job run exposed two wrong summaries, which we fixed before adding the validation notebook. On 30 November we saw that our headline miss rates were optimistic and re-tested with held-out and later-year scoring. Appendix F has the full log.")
+head("9.3 Skills: what we can and cannot claim", 2)
+para("The largest provisional gaps before the build were big data and MPP systems (6.0), AWS data services (6.0) and test automation (5.6). After the project the team agreed on one overall score for each member, from 2.6 to 3.0 out of 3 (mean 2.8). "
+     "We did not re-rate skills one by one, so we cannot report how far each top-three gap closed. By the work done, big data had the most practice, because every layer ran in PySpark. "
+     "AWS use stopped at reading a public S3 bucket and testing stopped at assertions, so two of the top three gaps were only partly worked on. No ETL tool, Glue, Redshift or EMR was used, and the posting's team ingests real-time streams, which this batch project does not. "
+     "Appendix B has the gap matrix.")
+
+# =============================================================== 10 governance and conclusion
+chapter("10. Governance, limitations and conclusion")
+head("10.1 Governance", 2)
+para("The data is public, holds no personal records and fits a study of trigger design, not commercial pricing. GHCN-Daily is released under CC0 1.0 with NOAA attribution requested; NASS and Census are US government works, credited in the references. "
+     "No personal data is used. NASS withholds some county yields as “(D)” to protect individual operations, and we drop them and never infer them. India's Digital Personal Data Protection Act 2023 governs digital personal data, which this project does not process {dpdp}. "
+     "Bias is the sharper issue: counties without a usable station drop out (87 of 470 in every year), so selling only near stations could leave remote farmers with no cover {mehrabi}. "
+     "Free Edition use is within its terms for a course project, and premiums are study results, not quotes. The job posting was copied by hand at Checkpoint 1, with no scraping, application or contact.")
+head("10.2 Limitations and threats to validity", 2)
+para("The limit that most weakens the recommendation is the thin later-year test: 17 loss county-years in Iowa and 25 in Nebraska, bunched in a few seasons {shadish}. "
+     "The trigger type was chosen on all years, and the yield trend that defines a loss was also fitted on all years, so a rerun on past years only could differ. "
+     "One drought can drive a large share of the hits, as 2012 did. County yields mix irrigated and rain-fed farms, one station stands for a whole county, and a yield below 85% of trend is only a proxy for farm loss. "
+     "Prices are illustrative.")
+para("External validity is not shown. In the exploratory India pilot, the best trigger in each state still missed 57% of district losses (73% for a random trigger), set against a scheme that caps the farmer's Kharif premium at 2% {pib}. "
+     "Reproducibility is partly shown: the held-out script reproduced all ten in-sample rows of best_trigger_region, and the corn 2016 to 2025 counts and the fixed-trigger leave-one-year-out rates were recomputed in Databricks SQL and matched, "
+     "but no classmate has rerun the notebooks from a clean workspace, and NASS refreshes its bulk file, so a new download can differ. With more time we would choose triggers and fit trends on past years only and weight several stations.")
+head("10.3 Conclusion", 2)
+para("An insurer can sell weather-triggered corn cover without knowing how often it fails, and a farmer can buy it without knowing the same. Our pipeline measured that for 470 counties over 26 years. "
+     "The measurement supports a limited one-season pilot of heat-day cover in Iowa and rainfall cover near stations in Nebraska, and it argues against a wider launch: Illinois and Indiana have too few later losses to support a sale, and Minnesota's trigger is close to chance. "
+     "For the team, it was a practical, working answer to a Data Engineer I brief, with honest gaps in AWS depth, automated testing and per-skill measurement.")
+
+# =============================================================== references
+chapter("References")
+for i, k in enumerate(cited, 1):
+    p = doc.add_paragraph()
+    runs(p, f"[{i}] " + REFS[k], size=10)
+    fmt(p, after=3, line=1.0, align=WD_ALIGN_PARAGRAPH.LEFT, indent=0.3)
+    p.paragraph_format.first_line_indent = Inches(-0.3)
+
+# =============================================================== appendices
+chapter("Appendices")
+table([["Appendix", "Contents"],
+       ["A", "The client brief: job posting"], ["B", "Skill-gap matrix, individual ratings and overall scores"], ["C", "Data quality results"],
+       ["D", "Pipeline layers and data dictionary"], ["E", "Held-out and later-year results, all ten state-crops"], ["F", "Learning log"],
+       ["G", "Contributions and AI-assistance declaration"], ["H", "Dashboards, job runs and how to rerun"]], [1.0, 6.0], caption="Appendix index")
+
+head("Appendix A. The client brief: job posting", 2)
+para("Data Engineer I, Amazon, Data Insights, Metrics and Reporting team, Bengaluru; Job ID 10582732. Source: " + POSTING + " , accessed 27 October 2026. "
+     "The full text, as copied by hand, is the appendix of the team's Checkpoint 1 report (Amazon_DataEngineerI_CP1_Gap_Report.docx): [[add the team-folder link]]. The posting is entry level and mixes technical and business skills, as job-ad studies find {debortoli,gardiner}. "
+     "It asks for at least one year of data engineering experience, which no member has held.")
+table([["Item", "Entry"],
+       ["Must-have skills", "SQL or another query language; Python or another scripting language; data modelling, warehousing and ETL pipelines; big data and MPP systems; AWS data services; unit and integration test automation. Gate: 1+ years of data engineering experience."],
+       ["Nice-to-have skills", "Hadoop, Hive, Spark or EMR; an ETL tool such as Informatica, ODI, SSIS, BODI or DataStage"],
+       ["Business-facing skills", "Gathering data requirements with business stakeholders; explaining complex ideas to non-technical customers"]], [1.6, 5.4], caption="Skills named in the posting")
+
+head("Appendix B. Skill-gap matrix", 2)
+para("Each member rated their skill from 0 (never heard of it) to 3 (can do it alone) before the build; importance is 2 for a must-have and 1 for a nice-to-have. **Gap score = importance × (3 − team average rating).** "
+     "An after-rating of 3 required a notebook cell, table or dashboard page the member could open and explain. The before-ratings were drawn from each member's resume evidence at Checkpoint 1 (27 October) and are provisional. "
+     "After-project ratings were not recorded per skill (n/r).")
+table([["Skill in the ad", "Must / Nice", "Avg before", "Gap before", "After", "Work available as evidence"],
+       ["Big data and MPP systems", "Must", "0.0", "6.0", "n/r", "PySpark over 476 M rows; distance joins, rolling windows (nb 05–09; Figure " + str(FN["ev_spark"]) + ")"],
+       ["AWS data services", "Must", "0.0", "6.0", "n/r", "Public S3 reads only (nb 01, 03; Figure " + str(FN["ev_s3"]) + "); no Redshift or Glue"],
+       ["Test automation", "Must", "0.2", "5.6", "n/r", "Assertions; 46 checks in nb 15 (Figure " + str(FN["ev_valid"]) + "); no unit-test framework"],
+       ["Building ETL pipelines", "Must", "0.6", "4.8", "n/r", "Bronze to gold build; nb 06–15 run as a job"],
+       ["Data modelling and warehousing", "Must", "0.8", "4.4", "n/r", "Delta tables, gold tables, eight views (nb 14; Figure " + str(FN["ev_catalog"]) + ")"],
+       ["Python (scripting)", "Must", "1.4", "3.2", "n/r", "PySpark notebooks; dashboard builder script"],
+       ["Hadoop, Hive, Spark or EMR", "Nice", "0.0", "3.0", "n/r", "Spark through PySpark; no Hadoop, Hive or EMR"],
+       ["An ETL tool", "Nice", "0.0", "3.0", "n/r", "Not covered"],
+       ["SQL", "Must", "1.8", "2.4", "n/r", "View definitions (nb 14); SQL warehouse re-checks"],
+       ["Requirements, explaining to users", "Must", "2.4", "1.2", "n/r", "Dashboards and this report; no external stakeholder interviewed"]],
+      [1.7, 0.6, 0.6, 0.6, 0.45, 3.05], caption="Gap matrix before and after (before: five members; provisional)", size=8)
+table([["Skill", "A", "P", "S", "I", "R"],
+       ["Big data and MPP", "0", "0", "0", "0", "0"], ["AWS data services", "0", "0", "0", "0", "0"], ["Test automation", "0", "1", "0", "0", "0"],
+       ["ETL pipelines", "1", "0", "1", "1", "0"], ["Modelling and warehousing", "1", "1", "1", "1", "0"], ["Python", "2", "2", "0", "2", "1"],
+       ["Hadoop, Hive, Spark, EMR", "0", "0", "0", "0", "0"], ["ETL tool", "0", "0", "0", "0", "0"], ["SQL", "2", "1", "2", "2", "2"], ["Stakeholders and explaining", "2", "2", "2", "3", "3"]],
+      [3.0, 0.8, 0.8, 0.8, 0.8, 0.8], caption="Individual before-ratings (A = Ashish, P = Prashanth, S = Shwetha, I = Ishwarya, R = Reva)", size=8.5)
+table([["Member", "Ashish", "Prashanth", "Shwetha", "Ishwarya", "Reva", "Team mean"],
+       ["Overall after-score (0–3)", "2.8", "3.0", "3.0", "2.6", "2.6", "2.8"]], [1.9, 0.85, 0.9, 0.85, 0.85, 0.75, 0.9],
+      caption="Overall after-project scores, one per member, reported as agreed unanimously by the team (2 December 2026)", size=8.5)
+para("These are overall judgements, not per-skill ratings, and no per-skill evidence under the rule above was recorded. They are not used to compute gap scores.", size=10)
+
+head("Appendix C. Data quality results", 2)
+table([["Check", "Rule", "Rows in", "Rows out or failing", "Action"],
+       ["Completeness", "Weather value present; station-year has ≥ 90% of season days", "476,111,232 weather rows; 592,992 station-years", "0 null; 444,770 station-years below 90%", "Only 148,222 station-years used"],
+       ["Validity", "NOAA q_flag blank; yield is numeric", "476,111,232 weather rows; 2,219,444 yield rows", "1,242,172 flagged; 105 non-numeric", "Filtered out, not set to zero"],
+       ["Uniqueness", "One station per county-year", "55,388 county-years", "0 duplicates", "None"],
+       ["Consistency", "Hit, miss and false-alarm counts add up; yield county has a map centre", "13,159 trigger scores; 2019–2025 yield counties", "0 mismatches; 99.73% matched", "Unmatched counties not scored"],
+       ["Timeliness", "Weather covers 2000–2025", "476,111,232 weather rows", "Years 2000–2025 present", "Extended back from 2019"]],
+      [0.95, 1.75, 1.55, 1.5, 1.25], caption="Data quality results (dimensions after {wang})", size=8)
+
+head("Appendix D. Pipeline layers and data dictionary", 2)
+table([["Layer", "Tables", "What happens", "Notebook"],
+       ["Bronze", "ghcn_daily, ghcn_stations, nass_crops_raw", "Files loaded as published, raw units, NOAA flags kept; weather partitioned by year", "01–03"],
+       ["Silver", "nass_county_yields, us_counties, station_year_quality, county_station_links, county_year_station", "Yields cast to numbers; station-year used if ≥ 90% of 183 April–September days; nearest usable station within 30 km", "02, 05–07"],
+       ["Quality log", "dq_report, pipeline_validation", "Null rates, flag shares, coverage; table and content checks across modules 01–14", "04, 15"],
+       ["Gold", "county_year_weather_features, county_year_dry_spell, county_yield_trend, trigger_eval_county, trigger_eval_dist_band, best_trigger_region, premium_county, portfolio_summary", "Features and loss label; 5 indices × 5 pay rates scored; burn-cost premium with 25% loading", "08–13"],
+       ["Dashboard, job", "Eight v_* views; AI/BI dashboard", "Four pages built from code; notebooks run as Databricks jobs", "14"]],
+      [0.9, 2.3, 3.2, 0.6], caption="Pipeline layers", size=8)
+table([["Table.column", "Meaning", "Cleaning rule"],
+       ["ghcn_daily.station_id, date, element, value, q_flag", "Station code, day, PRCP/TMAX/TMIN, tenths of mm or °C, NOAA quality flag", "US stations; April–September; only blank flags kept; value divided by 10 in gold"],
+       ["nass_county_yields.county_fips, yield_value", "State plus county code; annual survey yield", "try_cast; non-numeric dropped; rows without county code dropped"],
+       ["us_counties.latitude, longitude", "County centre point", "Used for station distance"],
+       ["county_year_station.distance_km", "Distance to the usable station used", "At most 30 km"],
+       ["county_year_weather_features", "April–September rain; driest 30-day rain; July–August days above 30 and 35 °C", "One station per county-year; 30-day window needs ≥ 27 days"],
+       ["county_year_dry_spell.longest_dry_spell_days", "Longest run of days under 1 mm", "At most 183"],
+       ["county_yield_trend.trend_yield, is_loss", "Linear trend; loss if yield < 85% of it", "At least 15 yield years"],
+       ["trigger_county_year.trig", "Trigger paid in that county-year", "At least 12 matched years; pay rate ≤ 40%"],
+       ["premium_county.premium_rate", "Average payout share × 1.25", "Payout is 25% of the sum insured"]],
+      [2.4, 2.5, 2.1], caption="Columns used", size=8)
+
+head("Appendix E. Held-out and later-year results", 2)
+table([["State, crop", "Trigger (pay rate)", "In-sample miss (loss n)", "Held out: miss / false alarm (n)", "Random miss", "Without 2012 (n)", "2016–25 missed", "Random"],
+       ["Illinois, corn", "days > 30 °C (25%)", "16% (140)", "18% / 22% (117)", "73%", "24% (88)", "6 of 7 (86%)", "92%"],
+       ["Indiana, corn", "days > 35 °C (25%)", "11% (46)", "45% / 20% (53)", "77%", "18% (28)", "3 of 3 (100%)", "95%"],
+       ["Iowa, corn", "days > 35 °C (20%)", "32% (145)", "30% / 20% (119)", "76%", "51% (90)", "10 of 17 (59%)", "90%"],
+       ["Minnesota, corn", "driest 30 days (25%)", "55% (73)", "72% / 19% (29)", "81%", "55% (73)", "10 of 17 (59%)", "77%"],
+       ["Nebraska, corn", "season rain (25%)", "28% (98)", "26% / 24% (92)", "70%", "35% (78)", "6 of 25 (24%)", "72%"],
+       ["Illinois, soybeans", "days > 35 °C (25%)", "24% (141)", "30% / 24% (118)", "71%", "32% (107)", "9 of 9 (100%)", "92%"],
+       ["Indiana, soybeans", "days > 35 °C (25%)", "17% (53)", "23% / 18% (31)", "78%", "23% (39)", "2 of 2 (100%)", "96%"],
+       ["Iowa, soybeans", "days > 35 °C (25%)", "23% (150)", "33% / 23% (150)", "73%", "28% (124)", "7 of 14 (50%)", "87%"],
+       ["Minnesota, soybeans", "driest 30 days (25%)", "50% (115)", "48% / 24% (109)", "73%", "51% (114)", "3 of 15 (20%)", "74%"],
+       ["Nebraska, soybeans", "season rain (25%)", "35% (92)", "30% / 23% (84)", "72%", "44% (73)", "8 of 28 (29%)", "70%"]],
+      [1.05, 1.1, 0.85, 1.0, 0.55, 0.8, 0.95, 0.7], caption="Held-out and later-year results, all ten state-crops", size=7.5)
+para("Held out means that for each year, the trigger and the county thresholds are chosen without it. The 2016–25 columns use the full-data trigger with thresholds from 2000–2015. Both drop county triggers that paid in more than 40% of the years used to set them, "
+     "so they score fewer losses than the in-sample columns. In both, the yield trend uses all years. Miss means a loss county-year with no payout. Source: county_year_weather_features, county_year_dry_spell, county_yield_trend; script and JSON output in docs/final/.", size=9.5)
+
+head("Appendix F. Learning log", 2)
+table([["Date", "What broke", "Root cause", "How we fixed it", "Skill built"],
+       ["3 Nov", "Casting yields failed on values such as “(D)”", "Serverless runs ANSI mode, so a plain cast errors", "try_cast, then drop nulls (nb 02)", "ETL, data types"],
+       ["5 Nov", "Seven weather years were too few to score triggers", "First load covered 2019–2025 only", "Added 2000–2018, deleting each raw file after load (nb 03)", "Big data loading"],
+       ["16 Nov", "Some county triggers paid in almost every year", "Many tied zero heat-day counts", "Dropped county triggers paying in more than 40% of years (nb 11)", "Analytical checking"],
+       ["16 Nov", "First job run showed two wrong summaries", "Re-aggregation in nb 11; defunct counties counted in nb 07", "Fixed both; added validation nb 15 (46 checks)", "Testing"],
+       ["30 Nov", "Headline miss rates were optimistic", "In-sample scoring; 40% limit first left out", "Re-tested (Iowa later years 50% → 59%); narrowed", "Validation design"]],
+      [0.55, 1.65, 1.6, 2.0, 1.2], caption="Learning log", size=8)
+para("Two further constraints shaped the work: notebooks 06 to 08 stayed uncommitted for several days before the first job run, and the Free Edition daily quota made us filter early and partition by year. "
+     "Next steps: rerun notebooks 10 and 11 on past years only, add unit tests, practise Glue and Redshift, and run the benchmark.", size=10)
+
+head("Appendix G. Contributions and AI-assistance declaration", 2)
+table([["Member", "Role", "Main contributions (notebooks, tables, sections)", "Ran full pipeline on own account"],
+       ["Ashish Kumar Shrivastava, BA05010", "Governance Guardian and developer", "Stories 6.1, 6.2, 7.1, 7.2: pricing (nb 13), dashboard, report, deck", "Yes, 25 Nov"],
+       ["C. Prashanth, BA05015", "Project Captain, Scrum Master", "Stories 1.1–1.4, 7.3 (benchmark open): nb 01–04", "Yes, 25 Nov"],
+       ["Ishwarya Lakshmi V, BA05023", "Data Wrangler", "Stories 5.1–5.4: triggers, basis risk, distance (nb 11–12)", "Yes, 25 Nov"],
+       ["Reva Pradeep, BA05047", "Analyst", "Stories 3.1–3.3: weather features (nb 08–09)", "Yes, 25 Nov"],
+       ["Shwetha Shyam Mathew, BA05054", "Storyteller, Product Owner", "Stories 2.1–2.3, 4.1–4.2: nb 05–07, 10", "Yes, 25 Nov"]],
+      [1.7, 1.4, 2.8, 1.1], caption="Individual contributions (tracker story ownership; all commits come from one GitHub account)", size=8)
+para("**AI-assistance declaration.** Claude (Anthropic) helped with notebook code and checks, built the PARIS dashboard, re-queried the gold tables, ran the held-out tests, captured the evidence screenshots, revised the recommendation, "
+     "and drafted this report, the slides and the Figma work. Firecrawl checked sources and found open-licence photos. The team confirms that every member can explain every line.", size=10)
+
+head("Appendix H. Dashboards, job runs and how to rerun", 2)
+para("**Published Databricks dashboard** (sign-in needed): " + DASH_URL + " . It reads only the notebook 14 views. Its miss rates are in-sample, so the held-out findings in Chapters 6 and 8 replace them for decisions. Pages 1 and 2 are in " + Fg("dbx12") + " and pages 3 and 4 in " + Fg("dbx34") + ".", size=10)
+para("**PARIS page.** docs/dashboard/insights_dashboard.html in the repository is a single offline page with insurer and farmer views for the US Corn Belt and the India pilot. Its export script, export_paris_data.py, checks itself against the published figures. "
+     "Photos on the page are AI-generated illustrations, not project data.", size=10)
+para("**Job runs.** 39815730124059 (16 November, notebooks 06–15; notebook 14 failed), 995256526456964 (16 November, notebooks 07–09, 11 and 13–15; succeeded) and 629608201030392 (India pilot, notebooks 19–22; succeeded). "
+     "Notebooks: " + REPO + "/tree/main/databricks and " + REPO + "/tree/main/notebooks_ipynb . Team board: " + BOARD + " .", size=10)
+para("**To rerun.** Clone " + REPO + " into a Databricks Git folder. On serverless compute, run notebooks 00 to 15 in databricks/ in numeric order (01 to 03 download the public files), then run python databricks/dashboard/build_dashboard.py --deploy. "
+     "Notebook 15 must report 46 of 46 checks. Then run python docs/final/sensitivity_holdout.py for the held-out results. A classmate rerun from the README has not yet been tested.", size=10)
+
+cp = doc.core_properties
+cp.title = "T04 Final Report: weather-triggered crop cover"
+cp.author = cp.last_modified_by = "Team T04"
+doc.save(OUT)
+print("saved", OUT, "figures", len(_fig_seen), "tables", _tab[0], "cited", len(cited))
+assert _fig_seen == FIG_ORDER

@@ -22,7 +22,7 @@ PHOTOS = os.path.join(HERE, "photos")
 CROPS = os.path.join(PHOTOS, "crops")
 os.makedirs(CROPS, exist_ok=True)
 BASE = os.path.join(HERE, "T04_Final_Presentation.pptx")
-OUT = os.path.join(HERE, "T04_Final_Presentation_Vivid.pptx")
+OUT = os.environ.get("VIVID_OUT") or os.path.join(HERE, "T04_Final_Presentation_Vivid.pptx")
 CRED = json.load(open(os.path.join(PHOTOS, "credits.json"), encoding="utf-8"))
 S = json.load(open(os.path.join(HERE, "sensitivity_holdout.json")))
 
@@ -258,7 +258,7 @@ photo("tassels", 0, 0, 1920, 1080, focus=(0.5, 0.35), scrim=[(INK, "l", 0.96, 0.
 eyebrow(96, 130, "ABDA SKILL-GAP CAPSTONE · FINAL PRESENTATION", CORN, INK)
 title()
 rect(96, 576, 120, 12, CORN); rect(222, 576, 120, 12, CORAL); rect(348, 576, 120, 12, SKY)
-text(96, 620, 1500, 40, [["Team T04 · ", {"text": "[team name]", "blank": True}, " · Target role: Data Engineer I, Amazon · XIME Bengaluru"]], size=28, color=WHITE)
+text(96, 620, 1500, 40, [["Team 4 (T04) · Target role: Data Engineer I, Amazon · XIME Bengaluru"]], size=28, color=WHITE)
 members = [("Ashish Kumar Shrivastava", "BA05010", CORN, INK), ("C. Prashanth", "BA05015", CORAL, WHITE),
            ("Ishwarya Lakshmi V", "BA05023", SKY, WHITE), ("Reva Pradeep", "BA05047", LEAF, WHITE),
            ("Shwetha Shyam Mathew", "BA05054", BERRY, WHITE)]
@@ -267,8 +267,8 @@ for k, (nm, roll, fill, fg) in enumerate(members):
     rect(x, 740, 330, 196, fill, radius=22)
     text(x + 22, 760, 292, 70, nm, size=28, color=fg, bold=True, lh=1.08)
     text(x + 22, 846, 290, 28, roll, size=20, color=fg, font=MONO)
-    text(x + 22, 888, 290, 30, [[{"text": "[course role]", "blank": True}]], size=20, font=MONO)
-text(96, 1022, 900, 30, [[{"text": "[date] · [time] · [venue]", "blank": True}]], size=18, font=MONO, valign="m")
+    role = ["Governance Guardian and developer", "Project Captain", "Data Wrangler", "Analyst", "Storyteller"][k]
+    text(x + 22, 880, 292, 52, role, size=19, color=fg, font=MONO, lh=1.1)
 credit("tassels", 1250, 24, 646, align="r")
 text(1704, 1022, 128, 30, "1 / 10", size=18, color=WHITE, font=MONO, align="r", valign="m")
 finish()
@@ -384,7 +384,7 @@ text(130, 766, 780, 40, "Quality log table", size=32, bold=True)
 text(130, 822, 780, 140, "pipeline_validation: 46 of 46 checks passed, 16 Nov. dq_report logs null rates and quality flags.", size=27)
 rect(984, 742, 840, 240, CORN, radius=24)
 text(1018, 766, 780, 40, "Run and reproduce", size=32, bold=True)
-text(1018, 822, 780, 140, [["Notebooks 00→15 run as Databricks jobs; one rerun needed. Code and README: ", {"text": "GitHub repo", "url": REPO}]], size=27)
+text(1018, 822, 780, 140, [["Notebooks 06→15 ran as a Databricks job; nb 14 failed once, then a rerun of 07–09, 11, 13–15 passed. Code and README: ", {"text": "GitHub repo", "url": REPO}]], size=27)
 footer(5, [["Medallion layers: ", {"text": "Armbrust et al., CIDR 2021", "url": "https://www.cidrdb.org/cidr2021/papers/cidr2021_paper17.pdf"}]], color=WHITE)
 credit("supercomputer", 1290, 708, 606, align="r")
 finish()
@@ -497,15 +497,15 @@ credit("flood_corn", 1290, 676, 606, align="r")
 finish()
 
 # ================================================================= 10 gap closed
-new_slide(10, INK, (96, 150, 1720, 90), "After-ratings pending; two top gaps only partly practised", 56, WHITE)
+new_slide(10, INK, (96, 150, 1720, 90), "Team scored itself 2.6–3.0 overall; per-skill gaps not re-rated", 56, WHITE)
 photo("iowa_harvest", 0, 640, 1920, 440, focus=(0.7, 0.75), scrim=[(INK, "t", 1.0, 0.0, 0.45), (INK, "b", 0.8, 0.0, 0.3)], alt="Red combine harvesting corn in Iowa at the end of the day")
 eyebrow(96, 76, "9 · GAP CLOSED AND WHAT WE LEARNED", LEAF)
 title()
 table(96, 288, [330, 190, 190, 400], [
     ["Top-3 skill", "Gap before", "Gap after", "Work as proof"],
-    ["Big data / MPP", "6.0", {"text": "[ rate ]", "blank": True}, "PySpark, nb 05–13"],
-    ["AWS data services", "6.0", {"text": "[ rate ]", "blank": True}, "S3 reads only, nb 01, 03"],
-    ["Test automation", "5.6", {"text": "[ rate ]", "blank": True}, "Checks, nb 15; no unit tests"],
+    ["Big data / MPP", "6.0", "not rated", "PySpark, nb 05–13"],
+    ["AWS data services", "6.0", "not rated", "S3 reads only, nb 01, 03"],
+    ["Test automation", "5.6", "not rated", "Checks, nb 15; no unit tests"],
 ], 74, CORN, INK, [WHITE, ICE], size=24)
 rect(1242, 288, 590, 244, CORAL, radius=24)
 text(1272, 310, 540, 40, "What broke, and the fix", size=30, color=WHITE, bold=True)

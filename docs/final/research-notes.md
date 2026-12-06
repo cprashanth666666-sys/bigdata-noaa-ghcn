@@ -41,3 +41,15 @@ County thresholds use 2000–2015. As in notebook 11, a county trigger that paid
 ## Independent re-check
 
 The corn 2016–2025 counts and the fixed-trigger leave-one-year-out rates were recomputed entirely in Databricks SQL (no NumPy or pandas) and matched the script for all five states. The nested leave-one-year-out rates and the soybean rows come from the script only. The script also reproduces all ten in-sample rows of `best_trigger_region`.
+
+## Job runs, read in the Databricks UI on 2 December 2026
+
+Run 39815730124059 (16 November): tasks nb06-nb15; nb14 failed; status Succeeded with failures. Run 995256526456964: tasks nb07, 08, 09, 11, 13, 14, 15; Succeeded. Screenshots: figs/ev_*.png.
+
+## Course roles (user's form, 2 December 2026)
+
+Ashish: Governance Guardian and developer. Prashanth: Project Captain. Ishwarya: Data Wrangler. Reva: Analyst. Shwetha: Storyteller. Team confirms every member can explain every line.
+
+## Overall after-scores (reported by the user, 2 December 2026)
+
+One score per member, reported as agreed unanimously by the team: Prashanth 3, Shwetha 3, Ashish 2.8, Reva 2.6, Ishwarya 2.6; mean 2.8. Not per-skill ratings; not used for gap scores.

@@ -35,7 +35,7 @@ Pooled over districts, 20% nominal pay frequency, 85%-of-trend losses:
 | Late onset | 75.6% | 20.7% | 74.0% | 23.4% |
 | Max 3-day rain (excess) | 80.7% | 23.0% | 79.2% | 22.2% |
 
-The six rain-fed states are Maharashtra, Madhya Pradesh, Rajasthan, Gujarat, Karnataka and Telangana. A trigger paying at random at about 24% would miss about 76% of losses. Season-total rain beats it by about 14 points in the rain-fed states, and the gap is smaller elsewhere, where irrigation weakens the rain-yield link. Excess rain and late onset barely beat random at district level.
+The six rain-fed states are Maharashtra, Madhya Pradesh, Rajasthan, Gujarat, Karnataka and Telangana. A trigger paying at random at about 24% would miss about 76% of losses. Season-total rain beats it by about 14 points in the rain-fed states, and the gap is smaller elsewhere, where irrigation weakens the rain-yield link. In the rain-fed states at district level, late onset barely beats random (75.6% missed) and excess rain (maximum 3-day rain) does worse than random (80.7% missed).
 
 **Best trigger per state and crop** (97 state-crops under the 85% rule, 56 under PMFBY 80%): average miss rate 57.4% against 73.3% naive (PMFBY 80%: 57.9% vs 74.5%). Season rain is chosen most often (30 of 97), then June-July rain (15) and Aug-Sep rain (14). The best cases are in the rain-fed states:
 
