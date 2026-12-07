@@ -1,8 +1,9 @@
 """Fill the course's final-report DOCX template for Team 4.
 
 Usage: python build_report.py <ABDA_Final_Report_Template.docx> <figures_dir>
-Writes T04_Final_Report.docx next to this file. Figures are the PNG exports of the
-Figma file "T04 Capstone - report and deck figures". Yellow highlight marks facts
+Writes T04_Final_Report.docx next to this file. figs/c_*.png are PNG exports of the
+Figma file "T04 Capstone - report and deck figures"; figs/paris_dashboard.png is a
+screenshot of docs/dashboard/insights_dashboard.html. Yellow highlight marks facts
 only the team can supply.
 """
 import copy, json, os, re, sys
@@ -20,11 +21,13 @@ from docx.text.paragraph import Paragraph
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE, FIGS = sys.argv[1], sys.argv[2]
 DASH = os.path.join(HERE, "..", "report")
-OUT = os.path.join(HERE, "T04_Final_Report.docx")
+OUT = os.environ.get("REPORT_OUT") or os.path.join(HERE, "T04_Final_Report.docx")
 
 REPO = "https://github.com/cprashanth666666-sys/bigdata-noaa-ghcn"
 DASH_URL = "https://dbc-d4bd1829-d2ae.cloud.databricks.com/dashboardsv3/01f1e7efb8d312aa9a04c3e417b618b0/published"
 FIGMA_URL = "https://www.figma.com/design/n8t7BrK8ihj89RXLLVHCpg"
+SLIDES_URL = "https://www.figma.com/slides/xGmg5rFxEGHALHzX3d5SFM"
+BOARD = "https://github.com/users/cprashanth666666-sys/projects/1"
 POSTING = "https://amazon.jobs/en/jobs/10582732/data-engineer-i"
 
 # ---------------------------------------------------------------- references
@@ -276,14 +279,14 @@ for name, before, after in (("Heading 2", 8, 3), ("Heading 3", 5, 2)):
 # ---------------------------------------------------------------- title and abstract
 set_p(14, "**Where weather-triggered crop cover can safely be piloted: basis risk and pricing for US Corn Belt corn**")
 fill(T(15), [
-    ["Team number and name", "T04: [[team name]]"],
+    ["Team number and name", "Team 4 (T04)"],
     ["Members, roll numbers and current role",
-     "Ashish Kumar Shrivastava (BA05010); C. Prashanth (BA05015, Scrum Master); Ishwarya Lakshmi V (BA05023); "
-     "Reva Pradeep (BA05047); Shwetha Shyam Mathew (BA05054, Product Owner). Course roles: [[Data Wrangler / Analyst / Storyteller / Governance Guardian / Project Captain, per member]]"],
+     "Ashish Kumar Shrivastava (BA05010): Governance Guardian and developer; C. Prashanth (BA05015): Project Captain, Scrum Master; "
+     "Ishwarya Lakshmi V (BA05023): Data Wrangler; Reva Pradeep (BA05047): Analyst; Shwetha Shyam Mathew (BA05054): Storyteller, Product Owner"],
     ["Target posting", f"Data Engineer I, Amazon, Bengaluru (Job ID 10582732): {POSTING} , accessed 27 October 2026"],
     ["Dataset and licence", "NOAA GHCN-Daily (CC0 1.0); USDA NASS Quick Stats crops file and US Census 2024 county Gazetteer (US government works, credited)"],
     ["Databricks workspace / Git folder", f"{REPO} (folders databricks/ and notebooks_ipynb/); catalog workspace.default"],
-    ["AI-assistance declaration", "Claude (Anthropic) for code, checks, the held-out tests, drafting this report and the slides, and figures in Figma; Firecrawl to check sources. Details in Section 8."],
+    ["AI-assistance declaration", "Claude (Anthropic) for code, tests, dashboards, drafts and Figma work; Firecrawl for sources and photos. Details in Section 8."],
 ], w=[1.55, 4.95])
 
 set_p(16, "Structured abstract")
@@ -294,7 +297,7 @@ ABSTRACT = [
     ("Approach", "A Databricks Free Edition medallion pipeline turned 476 million NOAA weather rows and USDA county yields for 470 Corn Belt counties (2000–2025) into weather triggers, scored on yield losses."),
     ("Findings", "With each year held out, corn triggers miss 18–45% of losses in Illinois, Indiana, Iowa and Nebraska, against 72% in Minnesota. On 2016–2025, Iowa (59% missed) and Nebraska (24%) still beat random triggers (90%, 72%); Illinois and Indiana have too few losses to support a sale."),
     ("Recommendation", "Pilot heat-day corn cover in Iowa and rainfall cover in Nebraska for one season. The main limit: only 17 and 25 later loss county-years."),
-    ("Skill outcome", "After-project ratings are not yet collected; AWS and test automation were only partly practised."),
+    ("Skill outcome", "Team-agreed overall after-scores: 2.6–3.0 of 3. Skills were not re-rated one by one; AWS and test automation were only partly practised."),
 ]
 for i, (label, text) in zip(range(18, 24), ABSTRACT):
     p = set_p(i, f"**{label}:** {text}")
@@ -337,10 +340,10 @@ fill(T(40), [
     ["2. Define objectives", "Set the insurer’s decision, research questions and checks", "CP2", "1.2, 2.5"],
     ["3. Design and build", "Bronze and silver layers, quality checks", "CP3", "2.4"],
     ["4. Demonstrate", "Gold tables, dashboard, Databricks job runs", "CP4", "4"],
-    ["5. Evaluate", "Quality results, held-out tests; after-ratings pending", "Final", "3, 4, 7"],
+    ["5. Evaluate", "Quality results, held-out tests; overall after-scores only", "Final", "3, 4, 7"],
     ["6. Communicate", "Report, presentation, mock interview", "Final", "All"],
 ], w=[1.35, 3.3, 0.85, 1.0])
-set_p(41, "The product is an artifact a decision-maker can query, so this design fits. Since Checkpoint 2 we extended weather to 2000–2025, added soybeans and added held-out tests.")
+set_p(41, "The artifact is one a decision-maker can query. Since Checkpoint 2 we added 2000–2018 weather, soybeans and held-out tests.")
 
 set_p(43, "Each member’s skill is rated from 0 to 3 before and after the build (0 = never heard of it, 1 = know the idea, 2 = used it with help, 3 = can do it alone). Importance is 2 for a must-have and 1 for a nice-to-have.")
 p = set_p(44, "Gap score = Importance × (3 − team average rating)")
@@ -378,37 +381,37 @@ c1 = new_p(E[47], "Table 1. Datasheet for the data", size=8.5); c1.paragraph_for
 
 set_p(56, "Criteria follow the team’s 3 November Definition of Done and data-quality dimensions {wang}. No numeric skill-gap target was set in advance.")
 fill(T(57), [
-    ["Pipeline reliability", "Notebooks rerun without error", "From a clean state", "**Partly met.** Job 39815730124059 had one failed task; after a fix, notebooks 07–15 reran cleanly (job 995256526456964). A clean rerun of 00–15 was not shown"],
+    ["Pipeline reliability", "Notebooks rerun without error", "From a clean state", "**Partly met.** Run 39815730124059 (nb 06–15): nb 14 failed. After a fix, run 995256526456964 (nb 07–09, 11, 13–15) passed. No clean 00–15 run shown"],
     ["Data quality", "Checks passed in pipeline_validation", "All passed or explained", "**Met.** 46 of 46 on 16 November"],
     ["Business usefulness", "Dashboard answers: which trigger, what price, where not to sell", "3 of 3", "**Met, with a limit:** its miss rates are in-sample"],
     ["Reproducibility", "A classmate reruns from the README", "One sitting", "**Not tested**"],
-    ["Skill gap closed", "Fall in gap score, top three skills", "No preset target", "**Pending** after-ratings (Section 3)"],
+    ["Skill gap closed", "Fall in gap score, top three skills", "No preset target", "**Not measured:** overall scores only (Section 3)"],
 ], w=[1.15, 1.75, 0.95, 2.65])
 
 # ---------------------------------------------------------------- 3
 heading(58, "3. Skill-gap assessment: before and after")
-set_p(59, "**RQ1:** the largest gaps were big data and MPP systems and AWS data services (6.0 each) and test automation (5.6), an average of 5.87, because almost no member had used any of them. **RQ3 stays open:** after-project ratings have not been collected.")
-set_p(60, "Appendix C has individual ratings; yellow cells are for the team (Table 2).")
+set_p(59, "**RQ1:** the largest gaps were big data and MPP systems and AWS data services (6.0 each) and test automation (5.6), an average of 5.87, because almost no member had used any of them. **RQ3 stays open:** the team agreed one overall after-score per member (mean 2.8 of 3), not per-skill ratings.")
+set_p(60, "Appendix C has individual and overall scores; n/r = not rated per skill (Table 2).")
 BLANK = "[[ ]]"
 GAPS = [
-    ["Big data and MPP systems; distributed storage and query", "Must", "0.0", "6.0", "PySpark over 476 M rows; distance joins and rolling windows (nb 05–09)"],
-    ["AWS data services (team label: S3, Redshift, Glue)", "Must", "0.0", "6.0", "Public S3 bucket read only (nb 01, 03); no Redshift or Glue"],
-    ["Test automation (unit and integration tests)", "Must", "0.2", "5.6", "Assertions in notebooks; 46 checks in nb 15; no unit-test framework"],
-    ["Building ETL pipelines", "Must", "0.6", "4.8", "Bronze to gold build, run as jobs (nb 01–15)"],
-    ["Data modelling and warehousing", "Must", "0.8", "4.4", "Delta tables, gold tables, eight views (nb 14)"],
+    ["Big data and MPP systems; distributed storage and query", "Must", "0.0", "6.0", "PySpark over 476 M rows; distance joins, rolling windows (nb 05–09; Fig. E4)"],
+    ["AWS data services (team label: S3, Redshift, Glue)", "Must", "0.0", "6.0", "Public S3 reads only (nb 01, 03; Fig. E5); no Redshift or Glue"],
+    ["Test automation (unit and integration tests)", "Must", "0.2", "5.6", "Assertions; 46 checks in nb 15 (Fig. E3); no unit-test framework"],
+    ["Building ETL pipelines", "Must", "0.6", "4.8", "Bronze to gold build; nb 06–15 run as a job (Figs. E1, E2)"],
+    ["Data modelling and warehousing", "Must", "0.8", "4.4", "Delta tables, gold tables, eight views (nb 14; Fig. E6)"],
     ["Python (scripting)", "Must", "1.4", "3.2", "PySpark notebooks; dashboard builder script"],
     ["Hadoop, Hive, Spark or EMR", "Nice", "0.0", "3.0", "Spark through PySpark; no Hadoop, Hive or EMR"],
     ["An ETL tool (Informatica, SSIS, ODI, DataStage)", "Nice", "0.0", "3.0", "Not covered"],
     ["SQL (query language)", "Must", "1.8", "2.4", "View definitions (nb 14); SQL warehouse re-checks"],
     ["Requirements with stakeholders; explaining to non-technical users", "Must", "2.4", "1.2", "Dashboard and this report; no external stakeholder was interviewed"],
 ]
-fill(T(61), [[g[0], g[1], g[2], g[3], BLANK, BLANK, BLANK, g[4]] for g in GAPS], size=8,
+fill(T(61), [[g[0], g[1], g[2], g[3], "n/r", "n/r", "n/r", g[4]] for g in GAPS], size=8,
      header=["Skill in the ad", "Must / Nice", "Avg before", "Gap before", "Avg after", "Gap after", "Change", "Work available as evidence for the after-rating"],
-     w=[1.65, 0.45, 0.5, 0.5, 0.45, 0.45, 0.55, 1.95])
+     w=[1.55, 0.42, 0.42, 0.42, 0.42, 0.42, 0.45, 2.4])
 cc = new_p(E[60], "Table 2. Gap matrix before and after (before: five members; provisional)", size=8.5)
 cc.paragraph_format.keep_with_next = True
 drop(62)
-set_p(63, "**Closed most:** unknown until ratings are in; by work done, big data had the most practice (every layer ran in PySpark).")
+set_p(63, "**Closed most:** not measured per skill; by work done, big data had the most practice (every layer ran in PySpark).")
 set_p(64, "**Closed least, by work done:** no ETL tool; AWS stops at public S3 reads and testing at assertions, so two top-three gaps are only partly worked on.")
 set_p(65, "**New gap:** the posting’s team ingests real-time event streams; this batch project does not.")
 
@@ -501,7 +504,7 @@ fill(T(95), [
     ["Reliability", "Would a rerun give the same numbers?", "The held-out script reproduced all ten in-sample rows of best_trigger_region. No classmate has rerun the notebooks; NASS refreshes its bulk file, so a new download can differ"],
     ["Platform limits", "Did Free Edition force shortcuts?", "No sampling. Daily quota and one small warehouse led us to filter early and partition weather by year {databricks}"],
 ], w=[1.2, 1.55, 3.75])
-set_p(96, "With more time, we would choose triggers and fit yield trends on past years only, season by season, and test weighting several nearby stations.")
+set_p(96, "With more time: choose triggers and fit trends on past years only, and weight several stations.")
 
 # ---------------------------------------------------------------- 8
 heading(97, "8. Learning log summary and contributions")
@@ -513,26 +516,26 @@ fill(T(99), [
     ["16 Nov", "First job run showed two wrong summaries", "Re-aggregation in nb 11; defunct counties counted in nb 07", "Fixed both; added validation nb 15 (46 checks)", "Testing", "Stories 5.3, 2.3"],
     ["30 Nov", "Headline miss rates were optimistic", "In-sample scoring; 40% limit first left out", "Re-tested (Iowa later years 50% → 59%); narrowed", "Validation design", "Report"],
 ], size=8, w=[0.5, 1.35, 1.3, 1.65, 0.9, 0.8], header=["Date", "What broke", "Root cause", "How we fixed it", "Skill it built", "Who (story)"])
-set_p(100, "**What we would do next:** rerun notebooks 10–11 on past years only; add unit tests for the cleaning rules; practise Glue and Redshift on one gold table and run the open benchmark.")
+set_p(100, "**Next:** rerun nb 10–11 on past years only; add unit tests; practise Glue, Redshift; run the benchmark.")
 p = P(101); clear(p); runs(p, "**Individual contributions** (tracker story ownership; all commits come from one GitHub account).")
 p.paragraph_format.keep_with_next = True
 ROLE = "[[role]]"
-RAN = "[[Yes / No + date]]"
+RAN = "[[Y/N, date]]"
 fill(T(102), [
-    ["Ashish Kumar Shrivastava, BA05010", ROLE, ROLE, "Stories 6.1, 6.2, 7.1, 7.2: pricing (nb 13), dashboard, report and deck", RAN],
-    ["C. Prashanth, BA05015", ROLE, ROLE, "Stories 1.1–1.4, 7.3 (benchmark open): ingestion and quality report (nb 01–04); Scrum Master", RAN],
-    ["Ishwarya Lakshmi V, BA05023", ROLE, ROLE, "Stories 5.1–5.4: triggers, basis risk, distance (nb 11–12)", RAN],
-    ["Reva Pradeep, BA05047", ROLE, ROLE, "Stories 3.1–3.3: weather features (nb 08–09)", RAN],
-    ["Shwetha Shyam Mathew, BA05054", ROLE, ROLE, "Stories 2.1–2.3, 4.1–4.2: stations, coverage, yield losses (nb 05–07, 10); Product Owner", RAN],
-], size=8, w=[1.75, 0.55, 0.55, 2.85, 0.8])
-set_p(103, "**AI-assistance declaration:** Claude (Anthropic) helped with notebook code, checks and drafting; for this report and deck it re-queried Gold tables, ran the held-out tests, revised the recommendation, drafted text and slides, and drew the Figma figures. Firecrawl checked sources. Every member can explain every line: [[confirm, or name what is not yet reviewed]].")
+    ["Ashish Kumar Shrivastava, BA05010", ROLE, ROLE, "Governance Guardian and developer. Stories 6.1, 6.2, 7.1, 7.2: pricing (nb 13), dashboard, report, deck", RAN],
+    ["C. Prashanth, BA05015", ROLE, ROLE, "Project Captain, Scrum Master. Stories 1.1–1.4, 7.3 (benchmark open): nb 01–04", RAN],
+    ["Ishwarya Lakshmi V, BA05023", ROLE, ROLE, "Data Wrangler. Stories 5.1–5.4: triggers, basis risk, distance (nb 11–12)", RAN],
+    ["Reva Pradeep, BA05047", ROLE, ROLE, "Analyst. Stories 3.1–3.3: weather features (nb 08–09)", RAN],
+    ["Shwetha Shyam Mathew, BA05054", ROLE, ROLE, "Storyteller, Product Owner. Stories 2.1–2.3, 4.1–4.2: nb 05–07, 10", RAN],
+], size=8, w=[1.6, 0.5, 0.5, 3.15, 0.75])
+set_p(103, "**AI-assistance declaration:** Claude (Anthropic) helped with notebook code and checks, built the PARIS dashboard, re-queried Gold tables, ran the held-out tests, captured the evidence screenshots, revised the recommendation, and drafted this report, the slides and Figma work. Firecrawl checked sources and found open-licence photos. The team confirms that every member can explain every line.")
 
 # ---------------------------------------------------------------- 9
 heading(104, "9. Conclusion")
 drop(105)
 set_p(106, "**RQ1:** the largest gaps were big data and MPP systems and AWS data services (6.0 each) and test automation (5.6), because almost no member had practised them.")
 set_p(107, "**RQ2:** held-out and later-year tests support a limited one-season pilot of heat-day corn cover in Iowa and rainfall cover near stations in Nebraska, not a wider launch.")
-set_p(108, "**RQ3:** not yet answered. The top-three average before the build was 5.87; the after figure is [[after average]].")
+set_p(108, "**RQ3:** not answered per skill: overall after-scores (mean 2.8 of 3) give no after value for the 5.87 top-three gap.")
 
 # ---------------------------------------------------------------- appendices
 set_p(127, "Appendices")
@@ -541,11 +544,11 @@ fill(app, [
     ["A", "Saved job posting: source, access date and where the full text is kept", f"{POSTING} (accessed 27 October 2026)"],
     ["B", "Pipeline layers and data dictionary", "Below"],
     ["C", "Gap matrix with each member’s ratings", "Below"],
-    ["D", "Learning log", "Below; [[link to the shared log page]]"],
+    ["D", "Learning log", f"Below; team progress board: {BOARD}"],
     ["E", "README: how to rerun", f"{REPO}#readme"],
-    ["F", "Notebooks and job-run evidence", f"{REPO}/tree/main/notebooks_ipynb"],
+    ["F", "Notebooks, job runs and evidence screenshots", f"Below; {REPO}/tree/main/notebooks_ipynb"],
     ["G", "Held-out and later-years results, all ten state-crops", "Below"],
-    ["H", "Dashboard: four pages explained, with screenshots", "Below"],
+    ["H", "Dashboards and slide deck, with screenshots", "Below"],
 ], w=[0.7, 2.9, 2.9], size=8.5)
 E[127].find(qn("w:pPr")).insert(1, OxmlElement("w:pageBreakBefore"))
 
@@ -595,7 +598,7 @@ app_table([
 ], [2.35, 0.7, 1.85, 1.6])
 
 app_head("Appendix C. Gap matrix: individual ratings")
-app_text("Before: Checkpoint 1, 27 October, from resume evidence (provisional). After: each member enters a rating and the evidence. Columns: A = Ashish, P = Prashanth, S = Shwetha, I = Ishwarya, R = Reva.")
+app_text("Before: Checkpoint 1, 27 October, from resume evidence (provisional). After: not rated per skill (n/r); see the overall scores below. Columns: A = Ashish, P = Prashanth, S = Shwetha, I = Ishwarya, R = Reva.")
 BEFORE = [("Big data and MPP", "0 0 0 0 0"), ("AWS data services", "0 0 0 0 0"), ("Test automation", "0 1 0 0 0"), ("ETL pipelines", "1 0 1 1 0"),
           ("Modelling and warehousing", "1 1 1 1 0"), ("Python", "2 2 0 2 1"), ("Hadoop, Hive, Spark, EMR", "0 0 0 0 0"), ("ETL tool", "0 0 0 0 0"),
           ("SQL", "2 1 2 2 2"), ("Stakeholders and explaining", "2 2 2 3 3")]
@@ -604,8 +607,13 @@ for (name, s), g in zip(BEFORE, GAPS):
     assert f"{sum(vals)/5:.1f}" == g[2], name
     assert f"{(2 if g[1]=='Must' else 1)*(3-sum(vals)/5):.1f}" == g[3], name
 app_table([["Skill", "A", "P", "S", "I", "R", "A after", "P after", "S after", "I after", "R after"]] +
-          [[n] + s.split() + [BLANK] * 5 for n, s in BEFORE],
+          [[n] + s.split() + ["n/r"] * 5 for n, s in BEFORE],
           [1.85] + [0.28] * 5 + [0.65] * 5)
+
+app_text("Overall after-project scores, one per member, reported as agreed unanimously by the team (2 December 2026):")
+app_table([["Member", "Ashish", "Prashanth", "Shwetha", "Ishwarya", "Reva", "Team mean"],
+           ["Overall after-score (0–3)", "2.8", "3.0", "3.0", "2.6", "2.6", "2.8"]], [1.8, 0.65, 0.75, 0.65, 0.7, 0.55, 0.8])
+app_text("These are the team’s overall judgements, not per-skill ratings, and no per-skill evidence under the Section 2.2 rule was recorded. They are not used to compute gap scores. The project did not use an ETL tool, Redshift, Glue or a unit-test framework.")
 
 app_head("Appendix D. Learning log")
 app_text("The five entries in Section 8 are the ones recorded in the repository history and this final review. Two further constraints shaped the work: notebooks 06–08 stayed uncommitted for several days before the first job run, and the Free Edition daily quota made us filter early and partition by year.")
@@ -614,7 +622,18 @@ app_head("Appendix E. README: rerun from a clean workspace")
 app_text(f"Clone {REPO} into a Databricks Git folder. On serverless compute, run notebooks 00 to 15 in databricks/ in numeric order (01–03 download the public files), then python databricks/dashboard/build_dashboard.py --deploy. Notebook 15 must report 46 of 46 checks. Then run python docs/final/sensitivity_holdout.py for the held-out results.")
 
 app_head("Appendix F. Notebooks and job runs")
-app_text(f"Executable sources: {REPO}/tree/main/databricks ; .ipynb exports: {REPO}/tree/main/notebooks_ipynb . Job runs: 39815730124059 (16 November; one task failed), 995256526456964 (rerun of 07–15, success), 629608201030392 (India pilot 19–22, success). Figures: {FIGMA_URL} .")
+app_text(f"Executable sources: {REPO}/tree/main/databricks ; .ipynb exports: {REPO}/tree/main/notebooks_ipynb . Job runs: 39815730124059 (16 November, nb 06–15; nb 14 failed), 995256526456964 (16 November, nb 07–09, 11 and 13–15, succeeded), 629608201030392 (India pilot 19–22, success). Figures: {FIGMA_URL} .")
+app_text("Screenshots from the Databricks workspace, taken 2 December 2026; user email addresses are cropped or blanked.")
+for name, width, label in [
+    ("ev_job_rerun.png", 6.2, "Figure E1. Job run 995256526456964: the rerun after the fix, all tasks succeeded"),
+    ("ev_job_first.png", 6.2, "Figure E2. Job run 39815730124059: first run of notebooks 06–15, notebook 14 failed"),
+    ("ev_validation.png", 5.6, "Figure E3. Notebook 15 output: 46 of 46 checks passed (test automation, partly)"),
+    ("ev_pyspark.png", 5.6, "Figure E4. Notebook 08: broadcast join and rolling window over ghcn_daily (big data)"),
+    ("ev_s3_ingest.png", 5.2, "Figure E5. Notebook 01: reading the public AWS S3 bucket into a Unity Catalog Volume (AWS, partly)"),
+    ("ev_catalog.png", 2.8, "Figure E6. Unity Catalog schema workspace.default and its tables (data modelling)"),
+]:
+    pic = picture_after(cur, os.path.join(FIGS, name), width, label)
+    cap = caption(pic._p, label); cur = cap._p
 
 app_head("Appendix G. Held-out and later-years results")
 S = json.load(open(os.path.join(HERE, "sensitivity_holdout.json")))
@@ -631,7 +650,7 @@ for crop in ("corn", "soybeans"):
 app_table(rows, [1.1, 1.15, 0.7, 0.8, 0.6, 0.7, 0.85, 0.6], size=7.5)
 app_text("Held out = for each year, trigger and county thresholds are chosen without it. 2016–25 = the full-data trigger with thresholds from 2000–2015. Both drop county triggers that paid in over 40% of the years used to set them, so they score fewer losses than in-sample. In both, the yield trend uses all years. Miss = loss county-years with no payout. Source: county_year_weather_features, county_year_dry_spell, county_yield_trend; script and JSON output in docs/final/.", 8.5)
 
-app_head("Appendix H. Dashboard: what each page shows and why it matters")
+app_head("Appendix H. Dashboards: what each page shows and why it matters")
 app_text(f"Published dashboard (Databricks sign-in needed): {DASH_URL} . It reads only the notebook 14 views. Its miss rates are in-sample; findings F1 and F2 replace them for decisions.")
 for text in [
     "1. **Where the trigger fails farmers:** county miss-rate and station-coverage maps with a worst-county table. Impact: shows where a farmer is most likely to go unpaid and where data is too thin to sell.",
@@ -644,6 +663,10 @@ app_text("Screenshots were taken on 24 November 2026 with the corn filter.")
 for name, label in [("fig_dash_p12.png", "Figure H1. Pages 1 and 2: where triggers fail; which trigger works"), ("fig_dash_p34.png", "Figure H2. Pages 3 and 4: cost of cover; how bad a year can get")]:
     pic = picture_after(cur, os.path.join(DASH, name), 6.4, label)
     cap = caption(pic._p, label); cur = cap._p
+app_text("**PARIS dashboard (added 2 December).** docs/dashboard/insights_dashboard.html in the repository is a single offline page with insurer and farmer views, for the US Corn Belt and the India pilot. It shows premium and season term, held-out miss rates, payouts year by year, a county map and picker, worst-year exposure and a premium calculator. Its Gold-table export (export_paris_data.py) checks itself against the published figures. Impact: a decision-maker can read in-sample and held-out basis risk side by side without a Databricks sign-in.")
+pic = picture_after(cur, os.path.join(FIGS, "paris_dashboard.png"), 5.2, "PARIS dashboard, insurer view: corn premium, season timeline and held-out miss rates by state")
+cap = caption(pic._p, "Figure H3. PARIS insurer view, US corn: premium terms and held-out basis risk by state (screenshot, 2 December 2026)"); cur = cap._p
+app_text(f"**Slide deck.** The 10-slide presentation is also in Figma Slides: {SLIDES_URL} (access as set by the file owner). Photo credits and licences are on each slide and in docs/final/photos/credits.json.")
 
 # ---------------------------------------------------------------- references (numbered by first citation)
 set_p(109, "References")

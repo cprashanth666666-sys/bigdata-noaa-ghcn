@@ -13,7 +13,7 @@ from pptx.util import Emu
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE, FIGS = sys.argv[1], sys.argv[2]
-OUT = os.path.join(HERE, "T04_Final_Presentation.pptx")
+OUT = os.environ.get("DECK_OUT") or os.path.join(HERE, "T04_Final_Presentation.pptx")
 REPO = "https://github.com/cprashanth666666-sys/bigdata-noaa-ghcn"
 DASH = "https://dbc-d4bd1829-d2ae.cloud.databricks.com/dashboardsv3/01f1e7efb8d312aa9a04c3e417b618b0/published"
 POSTING = "https://amazon.jobs/en/jobs/10582732/data-engineer-i"
@@ -109,17 +109,17 @@ def size(si, name, points):
 
 # ------------------------------------------------------------------ 1 title
 put(1, "Text 1", "Where weather-triggered crop cover can safely be piloted")
-put(1, "Text 5", [("Team T04 · ", 0), ("[team name]", 0, "hl"), (" · Target role: Data Engineer I, Amazon · ", 0), ("XIME Bengaluru", 1)])
+put(1, "Text 5", [("Team 4 (T04) · Target role: Data Engineer I, Amazon · ", 0), ("XIME Bengaluru", 1)])
 members = [("Text 7", "Text 8", "Ashish Kumar Shrivastava, BA05010"), ("Text 10", "Text 11", "C. Prashanth, BA05015"),
            ("Text 13", "Text 14", "Ishwarya Lakshmi V, BA05023"), ("Text 16", "Text 17", "Reva Pradeep, BA05047"),
            ("Text 19", "Text 20", "Shwetha Shyam Mathew, BA05054")]
-for name_box, role_box, who in members:
+ROLES = ["Governance Guardian and developer", "Project Captain", "Data Wrangler", "Analyst", "Storyteller"]
+for (name_box, role_box, who), role in zip(members, ROLES):
     put(1, name_box, who)
-    put(1, role_box, [("[course role]", 0, "hl")])
-for extra in ("Shape 21", "Text 22", "Text 23"):          # five members, not six
+    put(1, role_box, role)
+for extra in ("Shape 21", "Text 22", "Text 23", "Text 24"):  # five members, not six; no date or venue line
     el = shape(1, extra)._element
     el.getparent().remove(el)
-put(1, "Text 24", [("[date] · [time] · [venue]", 0, "hl")])
 notes(1, "Suggested speaker: C. Prashanth (team to confirm), 30 seconds. We are Team 4. Our client brief is Amazon's Data Engineer I role. "
          "The business problem: which weather trigger an insurer can safely sell to Corn Belt corn farmers. Introduce each member with their course role. "
          "These slides support the 10-minute demo; switch to the live dashboard on slide 7. Every member speaks at least once.")
@@ -165,7 +165,7 @@ put(4, "Text 37", "One station, day and weather element")
 for box in ("Text 28", "Text 31", "Text 34", "Text 37"):
     size(4, box, 13)
 notes(4, "Suggested speaker: Shwetha Shyam Mathew (team to confirm), about 1 minute. Design science: identify, define, build, demonstrate, evaluate, communicate (Peffers et al., 2007; Hevner et al., 2004). "
-         "Evaluate means data-quality checks plus two tests we added at the end: each year held out, and thresholds set on 2000-2015 scored on 2016-2025. After-project skill ratings are not in yet. "
+         "Evaluate means data-quality checks plus two tests we added at the end: each year held out, and thresholds set on 2000-2015 scored on 2016-2025. After-project skills were not re-rated one by one. "
          "Data: NOAA GHCN-Daily, 476,111,232 station-element-day rows, CC0 1.0; USDA NASS crops file, 23,948,579 rows; US Census county gazetteer.\n"
          "https://registry.opendata.aws/noaa-ghcn/")
 
@@ -182,7 +182,7 @@ put(5, "Text 21", "Gap: modelling")
 put(5, "Text 25", "4 pages on 8 gold views")
 put(5, "Text 26", "Gap: explaining")
 put(5, "Text 29", "pipeline_validation: 46 of 46 checks passed, 16 Nov. dq_report logs null rates and quality flags.")
-put(5, "Text 32", [("Notebooks 00→15 run as Databricks jobs; one rerun needed. Code and README: ", 0), ("GitHub repo", 1, REPO)])
+put(5, "Text 32", [("Notebooks 06→15 ran as a Databricks job; nb 14 failed once, then a rerun of 07–09, 11, 13–15 passed. Code and README: ", 0), ("GitHub repo", 1, REPO)])
 notes(5, "Suggested speaker: Reva Pradeep (team to confirm), about 1.5 minutes. Raw: notebooks 01 and 03 read NOAA yearly files from the public S3 bucket; 02 fetches NASS and Census; all land in the Volumes bigdata and agri_yield. "
          "Bronze: ghcn_daily and nass_crops_raw as published. Silver: nass_county_yields, station_year_quality, county_year_station; a station-year needs 90% of April-September days; nearest usable station within 30 km. "
          "Gold: season rain, driest 30 days, heat days, dry spell; loss = yield below 85% of the county trend; five indices at five pay rates; premiums. Dashboard: eight views, four pages. "
@@ -261,15 +261,15 @@ notes(9, "Suggested speaker: Ashish Kumar Shrivastava (team to confirm), about 1
          "Gebru et al., 2021; Mehrabi et al., 2021; DPDP Act, 2023.")
 
 # ------------------------------------------------------------------ 10 gap and lessons
-put(10, "Text 1", "After-ratings pending; two top gaps only partly practised")
+put(10, "Text 1", "Team scored itself 2.6–3.0 overall; per-skill gaps not re-rated")
 table(10, [["Top-3 skill", "Gap before", "Gap after", "Work as proof"],
-           ["Big data / MPP", "6.0", ("[ rate ]", "hl"), "PySpark, nb 05–13"],
-           ["AWS data services", "6.0", ("[ rate ]", "hl"), "S3 reads only, nb 01, 03"],
-           ["Test automation", "5.6", ("[ rate ]", "hl"), "Checks, nb 15; no unit tests"]])
+           ["Big data / MPP", "6.0", "not rated", "PySpark, nb 05–13"],
+           ["AWS data services", "6.0", "not rated", "S3 reads only, nb 01, 03"],
+           ["Test automation", "5.6", "not rated", "Checks, nb 15; no unit tests"]])
 put(10, "Text 4", "Casting (D) yields failed → try_cast, then drop")
 put(10, "Text 5", "Same-year scores flattered → held-out tests")
 put(10, "Text 8", "Past-only rerun; add unit tests")
-notes(10, "Suggested speaker: C. Prashanth (team to confirm), about 1 minute, then hand over to the panel. We have not collected after-ratings, so we do not claim a gap closed. The work column is evidence to rate against. "
+notes(10, "Suggested speaker: C. Prashanth (team to confirm), about 1 minute, then hand over to the panel. The team agreed one overall after-score per member; the mean is 2.8 out of 3. These are not per-skill ratings, so we do not claim a gap closed. The work column is evidence to rate against. "
           "Two things that broke: serverless ANSI mode rejected a cast of “(D)”; and scoring on the years that set the thresholds made Indiana look like 11% missed when held out it is 45%. "
           "Next: refit trigger and yield trend on past years only, season by season; add unit tests; practise Glue and Redshift. Any member may be asked about any step, so each should run the notebooks on their own account.")
 
