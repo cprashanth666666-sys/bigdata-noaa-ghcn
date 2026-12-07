@@ -53,3 +53,12 @@ Ashish: Governance Guardian and developer. Prashanth: Project Captain. Ishwarya:
 ## Overall after-scores (reported by the user, 2 December 2026)
 
 One score per member, reported as agreed unanimously by the team: Prashanth 3, Shwetha 3, Ashish 2.8, Reva 2.6, Ishwarya 2.6; mean 2.8. Not per-skill ratings; not used for gap scores.
+
+## Per-skill after-ratings (team's own ratings, confirmed by the user, 7 December 2026)
+
+Order A, P, S, I, R (Ashish, Prashanth, Shwetha, Ishwarya, Reva), scale 0–3, equal weight:
+big data 2,3,3,2,3 (2.6); AWS 3,3,3,2,2 (2.6); test automation 3,3,3,3,2 (2.8); ETL pipelines 3 all; modelling 3 all; Python 3 all;
+Hadoop/Hive/Spark/EMR 2,3,3,2,2 (2.4); ETL tool 3,3,3,2,2 (2.6); SQL 3 all; stakeholders 3 all.
+Member means reproduce the overall scores above (2.8, 3.0, 3.0, 2.6, 2.6; mean 2.8). Gap after = importance × (3 − after avg):
+big data 0.8, AWS 0.8, test automation 0.4, Hadoop/Spark 0.6, ETL tool 0.4, others 0. Used in 2026-12-07/T04_Final_Report_v4 (Tables 4, 6, 7),
+T04_Final_Presentation_v4 (slides 10, A2) and the speaker notes v3. These replace the earlier "n/r" and the unrelated matrix that was in the speaker notes.
